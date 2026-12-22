@@ -1,0 +1,182 @@
+{
+  "id": "sdxl_realvis_control",
+  "label": "SDXL · ControlNet",
+  "api": "sdxl_realvis_control.api.json",
+  "modes": [
+    "inpaint_fill",
+    "inpaint_refine",
+    "img2img",
+    "txt2img"
+  ],
+  "size": {
+    "target_mp": 1.0,
+    "multiple": 16
+  },
+  "bind": {
+    "job_id": [
+      [
+        "MS_INPUT",
+        "job_id"
+      ],
+      [
+        "MS_DETAIL",
+        "job_id"
+      ],
+      [
+        "MS_OUTPUT",
+        "job_id"
+      ]
+    ],
+    "prompt": [
+      [
+        "MS_PROMPT",
+        "text"
+      ]
+    ],
+    "negative": [
+      [
+        "MS_NEGATIVE",
+        "text"
+      ]
+    ],
+    "seed": [
+      [
+        "MS_SAMPLER",
+        "seed"
+      ],
+      [
+        "MS_DETAIL_NOISE",
+        "noise_seed"
+      ]
+    ],
+    "steps": [
+      [
+        "MS_SAMPLER",
+        "steps"
+      ]
+    ],
+    "cfg": [
+      [
+        "MS_SAMPLER",
+        "cfg"
+      ],
+      [
+        "MS_DETAIL_GUIDER",
+        "cfg"
+      ]
+    ],
+    "denoise": [
+      [
+        "MS_SAMPLER",
+        "denoise"
+      ]
+    ],
+    "lora": [
+      [
+        "MS_LORA",
+        "lora_name"
+      ]
+    ],
+    "lora_strength": [
+      [
+        "MS_LORA",
+        "strength"
+      ]
+    ],
+    "control_image": [
+      [
+        "MS_CONTROL_IMAGE",
+        "preprocessor"
+      ]
+    ],
+    "control_type": [
+      [
+        "MS_CONTROL_TYPE",
+        "type"
+      ]
+    ],
+    "control_strength": [
+      [
+        "MS_CONTROL",
+        "strength"
+      ]
+    ]
+  },
+  "ui": {
+    "steps": {
+      "default": 6,
+      "min": 1,
+      "max": 30
+    },
+    "cfg": {
+      "default": 1.5,
+      "min": 1.0,
+      "max": 8.0
+    },
+    "denoise": {
+      "default": 1.0,
+      "min": 0.05,
+      "max": 1.0
+    },
+    "negative": {
+      "default": ""
+    },
+    "detail": {
+      "default": false
+    },
+    "lora": {
+      "default": ""
+    },
+    "lora_strength": {
+      "default": 1.0,
+      "min": -2.0,
+      "max": 2.0
+    },
+    "control": {
+      "default": "depth",
+      "options": [
+        {
+          "value": "depth",
+          "label": "Derinlik",
+          "set": {
+            "control_image": "DepthAnythingV2Preprocessor",
+            "control_type": "depth"
+          }
+        },
+        {
+          "value": "canny",
+          "label": "Kenar (canny)",
+          "set": {
+            "control_image": "CannyEdgePreprocessor",
+            "control_type": "canny/lineart/anime_lineart/mlsd"
+          }
+        },
+        {
+          "value": "lineart",
+          "label": "Çizgi (lineart)",
+          "set": {
+            "control_image": "LineArtPreprocessor",
+            "control_type": "canny/lineart/anime_lineart/mlsd"
+          }
+        }
+      ]
+    },
+    "control_strength": {
+      "default": 0.7,
+      "min": 0.0,
+      "max": 2.0
+    }
+  },
+  "requires": {
+    "models": [
+      {
+        "folder": "checkpoints",
+        "file": "SDXL\\realvisxlV50_v50LightningBakedvae_full_fp16.safetensors"
+      },
+      {
+        "folder": "controlnet",
+        "file": "SDXL\\controlnet-union-sdxl-1.0_promax.safetensors"
+      }
+    ]
+  }
+}

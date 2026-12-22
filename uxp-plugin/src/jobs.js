@@ -1,0 +1,264 @@
+// One generation from the click to the new layer.
+const { app, constants } = require("photoshop");
+const config = require("./config.js");
+const api = require("./net/api.js");
+const { computeCrop, growCanvas, maskOutside, newArea, placeInCrop } = require("./ps/crop.js");
+const { runModal } = require("./ps/modal.js");
+const { MODE_LABELS, usesSelection } = require("./ps/mode.js");
+const { SRGB, readLayer, readPixels, readSelection } = require("./ps/read.js");
+const { readScene } = require("./ps/scene.js");
+const { findGroup, writeLayer } = require("./ps/write.js");
+
+class Cancelled extends Error {}
+
+// The generation that runs now: { cancelled, label, onProgress, onPreview } and, while ComfyUI works on one
+// of its variants, { id, resolve, reject, queued, detailNode }.
+let active = null;
+
+function uuid() {
+  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16));
+  hex[12] = 4;
+  hex[16] = 8 + (hex[16] % 4);
+  return hex
+    .map((v) => v.toString(16))
+    .join("")
+    .replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
+// ComfyUI messages; those of other jobs are ignored.
+function handleMessage({ type, data }) {
+  if (!active || !data || data.prompt_id !== active.id) return;
+  if (type === "progress") active.onProgress(data.value / data.max, data.node === active.detailNode, active.label);
+  else if (type === "execution_success") active.resolve();
+  else if (type === "execution_error") active.reject(new Error(data.exception_message.trim()));
+  else if (type === "execution_interrupted") active.reject(new Cancelled());
+}
+
+// ComfyUI sends previews only to the client whose job runs.
+function handlePreview(preview) {
+  if (active && active.queued) active.onPreview(preview);
+}
+
+// Messages sent while the socket was down are lost, so ask for the outcome.
+async function handleReconnect() {
+  const job = active;
+  if (!job || !job.queued) return;
+  const state = await api.jobState(job.id);
+  if (state === "success") job.resolve();
+  else if (state === "error") job.reject(new Error("Üretim ComfyUI'da hata verdi veya durduruldu."));
+  else if (state === "lost") job.reject(new Error("ComfyUI yeniden başlatılmış, üretim kayboldu."));
+}
+
+// generate() stops at its next step and takes the job out of ComfyUI.
+function cancel() {
+  if (!active) return;
+  active.cancelled = true;
+  if (active.reject) active.reject(new Cancelled());
+}
+
+// The part of the canvas that is sent. `scene` comes from readScene. For outpaint it is a part of the
+// canvas enlarged by `grow`.
+function cropFor(mode, { canvas, selection }, grow) {
+  if (mode === "outpaint") return computeCrop(newArea(canvas, grow), growCanvas(canvas, grow).canvas, config.crop);
+  if (usesSelection(mode)) return computeCrop(selection, canvas, config.crop);
+  if (mode !== "txt2img" || !selection) return { left: 0, top: 0, ...canvas };
+  return computeCrop(selection, canvas, { ...config.crop, expand: 0, padMin: 0, padMax: 0, minCrop: 1 });
+}
+
+const hasSize = (doc, { w, h }) => doc.width === w && doc.height === h;
+
+// An outpaint job fits the canvas it was made from and, for later variants, the enlarged one.
+const fits = (doc, { doc: canvas, grow }) =>
+  hasSize(doc, canvas) || Boolean(grow && hasSize(doc, growCanvas(canvas, grow).canvas));
+
+// Writes a finished job into the document and frees it in the package.
+async function place(header, documentID) {
+  const { job_id: id, mode, workflow, crop, params, grow } = header;
+  const target = app.documents.find((d) => d.id === documentID);
+  const result = await api.result(id);
+  const layerID = await runModal("MotionSmith: yaz", (context) =>
+    writeLayer(context, {
+      documentID,
+      crop,
+      image: result.image,
+      components: result.header.image.components,
+      mask: result.mask,
+      layerName: `MS ${mode.replace("inpaint_", "")} · ${params.seed} · ${workflow}`,
+      historyName: `MotionSmith: ${MODE_LABELS[mode]}`,
+      grow: grow && target && hasSize(target, header.doc) ? grow : null,
+    })
+  );
+  await api.deleteJob(id);
+  return layerID;
+}
+
+// Finished jobs without a layer: Photoshop was busy, the document was closed or changed its size,
+// or the connection or Photoshop itself went away.
+async function pendingJobs() {
+  return (await api.finishedJobs()).filter((header) => !active || header.job_id !== active.id);
+}
+
+// Document ids start again with Photoshop, so they only count for jobs of this panel session.
+function documentOf(header, clientId) {
+  const { client, document } = header;
+  const same = client === clientId
+    ? (d) => d.id === document.id
+    : (d) => d.name === document.name && fits(d, header);
+  return app.documents.find(same) || null;
+}
+
+// At its old position, or in a new document when its own is not open.
+async function placePending(header, clientId) {
+  const target = documentOf(header, clientId);
+  if (target) return place(header, target.id);
+  const { w, h } = header.grow ? growCanvas(header.doc, header.grow).canvas : header.doc;
+  const doc = await runModal("MotionSmith: yeni döküman", () =>
+    app.createDocument({ width: w, height: h, resolution: 72, mode: constants.NewDocumentMode.RGB, depth: 8, profile: SRGB, fill: "white" })
+  );
+  return place(header, doc.id);
+}
+
+// source: "composite", "clean" (without the MotionSmith group) or "layer" (the active layer).
+async function readSource(context, doc, crop, source) {
+  if (source === "layer") {
+    const [layer, ...others] = doc.activeLayers;
+    if (!layer || others.length || layer.kind === constants.LayerKind.GROUP) throw new Error("Kaynak için tek bir katman seçin.");
+    return readPixels(doc.id, crop, layer.id);
+  }
+  const group = source === "clean" ? findGroup(doc) : null;
+  if (!group || !group.visible) return readPixels(doc.id, crop);
+  const suspension = await context.hostControl.suspendHistory({ documentID: doc.id, name: "MotionSmith: oku" });
+  try {
+    group.visible = false;
+    return await readPixels(doc.id, crop);
+  } finally {
+    group.visible = true; // visibility is not part of the history
+    await context.hostControl.resumeHistory(suspension, false);
+  }
+}
+
+// Pixels and mask for outpaint. What the crop has outside the old canvas is empty; the package fills it.
+async function readForOutpaint(context, doc, canvas, crop, grow, source) {
+  const { old } = growCanvas(canvas, grow);
+  const left = Math.max(old.left, crop.left);
+  const top = Math.max(old.top, crop.top);
+  const right = Math.min(old.left + old.w, crop.left + crop.w);
+  const bottom = Math.min(old.top + old.h, crop.top + crop.h);
+  const part = { left: left - old.left, top: top - old.top, w: right - left, h: bottom - top };
+  const { data, components } = await readSource(context, doc, part, source);
+  return {
+    pixels: { data: placeInCrop(data, { left, top, right, bottom }, components, crop), components },
+    mask: maskOutside(old, crop),
+  };
+}
+
+// The active layer as the reference picture for generate().
+async function readReference() {
+  const doc = app.activeDocument;
+  if (!doc) throw new Error("Açık döküman yok.");
+  const { canvas } = readScene(doc);
+  const [layer, ...others] = doc.activeLayers;
+  if (!layer || others.length || layer.kind === constants.LayerKind.GROUP) throw new Error("Referans için tek bir katman seçin.");
+  const picture = await runModal("MotionSmith: referans", () => readLayer(doc.id, layer, canvas, config.referenceSize));
+  return { ...picture, name: layer.name };
+}
+
+// Sends one job and waits until ComfyUI has finished it. Resolves to the size it worked in.
+async function runJob(run, header, source, clientId, onState) {
+  const id = header.job_id;
+  const done = new Promise((resolve, reject) => Object.assign(run, { id, resolve, reject, queued: false }));
+  done.catch(() => {}); // a cancel before `await done` is no unhandled rejection
+  const step = async (promise) => {
+    const value = await promise;
+    if (run.cancelled) throw new Cancelled();
+    return value;
+  };
+  try {
+    onState("Hazırlanıyor");
+    const { prompt, work } = await step(api.createJob(header, source.pixels.data, source.mask, source.reference));
+    onState("Kuyrukta");
+    run.detailNode = Object.keys(prompt).find((key) => prompt[key].class_type === "MSPSDetail");
+    run.queued = true;
+    await step(api.queue(id, prompt, clientId));
+    await done;
+    return work;
+  } catch (error) {
+    if (error instanceof Cancelled) {
+      if (run.queued) await api.cancel(id);
+      await api.deleteJob(id);
+    }
+    throw error;
+  }
+}
+
+// settings: { mode, workflow, params, source, variants, grow, reference }; grow: px per side for
+// outpaint, reference: from readReference. Every variant uses the next seed and
+// becomes its own layer on top of the earlier ones. Resolves to { layerID, crop, work }.
+async function generate(settings, clientId, { onState, onProgress, onPreview }) {
+  if (active) throw new Error("Bir üretim zaten sürüyor.");
+  const run = { cancelled: false, onProgress, onPreview };
+  active = run;
+  try {
+    const doc = app.activeDocument;
+    if (!doc) throw new Error("Açık döküman yok.");
+    const { documentID, canvas, selection } = readScene(doc);
+    if (usesSelection(settings.mode) && !selection) throw new Error("Bu mod için seçim gerekli.");
+    const { grow = null, reference = null } = settings;
+    if (settings.mode === "outpaint" && !(grow.left || grow.top || grow.right || grow.bottom)) {
+      throw new Error("Outpaint için en az bir kenara piksel yazın.");
+    }
+    const masked = settings.mode === "outpaint" || (Boolean(selection) && settings.mode !== "img2img");
+    const crop = cropFor(settings.mode, { canvas, selection }, grow);
+
+    // Read once: a later variant must not see the earlier ones.
+    onState("Okunuyor");
+    const source = await runModal("MotionSmith: oku", async (context) => {
+      if (settings.mode === "outpaint") return readForOutpaint(context, doc, canvas, crop, grow, settings.source);
+      return {
+        pixels: await readSource(context, doc, crop, settings.source),
+        mask: masked ? await readSelection(documentID, crop) : null,
+      };
+    });
+    source.reference = reference && reference.data;
+
+    const size = { w: crop.w, h: crop.h };
+    const { variants = 1 } = settings;
+    let result = null;
+    for (let i = 0; i < variants; i++) {
+      if (run.cancelled) throw new Cancelled();
+      const header = {
+        job_id: uuid(),
+        client: clientId,
+        document: { id: documentID, name: doc.name },
+        mode: settings.mode,
+        workflow: settings.workflow,
+        crop,
+        doc: canvas,
+        image: { ...size, components: source.pixels.components },
+        mask: masked ? { ...size, components: 1 } : null,
+        reference: reference && { w: reference.w, h: reference.h, components: reference.components },
+        grow: settings.mode === "outpaint" ? grow : null,
+        params: { feather: config.feather, expand: config.crop.expand, ...settings.params, seed: settings.params.seed + i },
+      };
+      run.label = variants > 1 ? `${i + 1}/${variants} ` : "";
+      const state = (text) => onState(run.label + text);
+      const work = await runJob(run, header, source, clientId, state);
+
+      state("Yerleştiriliyor");
+      const target = app.documents.find((d) => d.id === documentID);
+      if (!target) throw new Error("Döküman kapatılmış, sonuç bekleyenlerde.");
+      if (!fits(target, header)) {
+        throw new Error("Tuval boyutu değişti, sonuç bekleyenlerde.");
+      }
+      const layerID = await place(header, documentID);
+      result = { layerID, crop, work };
+    }
+    return result;
+  } finally {
+    active = null;
+  }
+}
+
+module.exports = {
+  Cancelled, cancel, cropFor, documentOf, generate, handleMessage, handlePreview, handleReconnect, pendingJobs, placePending, readReference, uuid,
+};

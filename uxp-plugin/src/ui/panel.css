@@ -1,0 +1,107 @@
+/* As high as the panel: the body grows with its content, so it never scrolls. */
+#content {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 12px;
+  color: var(--uxp-host-text-color);
+  font-size: 12px;
+  overflow-y: auto;
+}
+#connection {
+  display: flex;
+  align-items: center;
+}
+#dot {
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 4px;
+  background-color: #e34850;
+}
+#dot.on {
+  background-color: #2d9d78;
+}
+/* Two lines, so that the fields below stay in place while numbers are typed. */
+#scene {
+  min-height: 32px;
+  margin: 4px 0 8px 0;
+  opacity: 0.8;
+}
+sp-textarea,
+#negative,
+#presetName,
+#serverUrl {
+  width: 100%;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.choice {
+  margin: 2px 4px 2px 0;
+  padding: 3px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+  border-radius: 4px;
+}
+.choice.chosen {
+  border-color: #2680eb;
+  background-color: #2680eb;
+  color: #ffffff;
+}
+.choice.disabled {
+  opacity: 0.5;
+}
+#numbers,
+.columns {
+  display: flex;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.field {
+  width: 50%;
+  padding-right: 8px;
+  margin-bottom: 4px;
+}
+.field sp-textfield {
+  width: 100%;
+}
+#actions {
+  display: flex;
+  margin: 8px 0;
+}
+#actions sp-button {
+  margin-right: 8px;
+}
+#track {
+  height: 4px;
+  background-color: rgba(128, 128, 128, 0.4);
+}
+#bar {
+  width: 0;
+  height: 4px;
+  background-color: #2680eb;
+}
+#message {
+  margin: 8px 0;
+}
+#message.error {
+  color: #e34850;
+}
+#preview {
+  display: none;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.pendingJob {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+  border-radius: 4px;
+}
+.pendingJob .choices {
+  margin: 4px 0 0 0;
+}

@@ -1,0 +1,129 @@
+// Gate tests, started by run-gate.js. T1-T7 build a document, run the plugin's own
+// read -> echo -> write code on it and compare the pixels. The others run real generations.
+const { app, constants, core, imaging } = require("photoshop");
+const fs = require("fs");
+const run = require("./.run/config.js");
+require("../../uxp-plugin/src/config.js").serverUrl = run.server; // the plugin code reads it per request
+const { pack, unpack } = require("../../uxp-plugin/src/net/protocol.js");
+const { testPixels } = require("./pixel-check.js");
+const { generationCases } = require("./generation-check.js");
+
+const SRGB = "sRGB IEC61966-2.1";
+const file = (name) => "file:" + run.dir + "/" + name;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitForFile(name) {
+  for (;;) {
+    try {
+      await fs.lstat(file(name + ".ready"));
+      return await fs.readFile(file(name));
+    } catch (_) {
+      await fs.lstat("file:" + run.dir); // throws when the run is over
+      await sleep(50);
+    }
+  }
+}
+
+// Scripts have no network permission: run-gate.js sends the same request and returns the answer.
+let requests = 0;
+globalThis.fetch = async (url, { method = "GET", headers = {}, body } = {}) => {
+  const id = ++requests;
+  if (body) await fs.writeFile(file(`${id}.body`), body);
+  await fs.writeFile(file(`${id}.request`), JSON.stringify({ url, method, headers, body: Boolean(body) }));
+  await fs.writeFile(file(`${id}.request.ready`), "1");
+  const data = await waitForFile(`${id}.response`);
+  const { status } = JSON.parse(await fs.readFile(file(`${id}.status`), { encoding: "utf-8" }));
+  const text = async () => decodeURIComponent(escape(Array.from(new Uint8Array(data), (c) => String.fromCharCode(c)).join("")));
+  return { status, ok: status >= 200 && status < 300, text, json: async () => JSON.parse(await text()), arrayBuffer: async () => data };
+};
+
+const echo = async (header, image, mask) => {
+  const response = await fetch(run.server + "/motionsmith/ps/echo", { method: "POST", body: pack(header, image, mask) });
+  if (!response.ok) throw new Error(await response.text());
+  return unpack(await response.arrayBuffer());
+};
+
+const cases = {
+  T1: { w: 3840, h: 2160, select: (s) => s.selectRectangle({ left: 1400, top: 700, right: 2400, bottom: 1300 }) },
+  T2: { w: 3840, h: 2160, select: (s) => s.selectRectangle({ left: 2840, top: 1560, right: 3840, bottom: 2160 }) },
+  T3: {
+    w: 2000, h: 1500, transparent: true, content: { left: 800, top: 600, w: 300, h: 200 },
+    select: (s) => s.selectRectangle({ left: 600, top: 450, right: 1400, bottom: 1000 }),
+  },
+  T4: {
+    w: 3000, h: 2000, profile: "Adobe RGB (1998)",
+    select: (s) => s.selectEllipse({ left: 900, top: 600, right: 1900, bottom: 1300 }, constants.SelectionType.REPLACE, 40, true),
+  },
+  T5: {
+    w: 3000, h: 2000, profile: "ProPhoto RGB", depth: 16,
+    select: (s) => s.selectPolygon([{ x: 900, y: 500 }, { x: 2100, y: 700 }, { x: 1700, y: 1500 }, { x: 1100, y: 1300 }], constants.SelectionType.REPLACE, 0, true),
+  },
+  T6: { w: 400, h: 300, select: (s) => s.selectAll() },
+  T7: { w: 7680, h: 4320 },
+};
+
+function testImage(w, h, depth) {
+  const data = depth === 16 ? new Uint16Array(w * h * 3) : new Uint8Array(w * h * 3);
+  const max = depth === 16 ? 32768 : 255;
+  let noise = 12345;
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i += 3) {
+      noise = (noise * 1103515245 + 12345) & 0x7fffffff;
+      data[i] = (x / w) * max;
+      data[i + 1] = (y / h) * max;
+      data[i + 2] = ((noise >> 16) & 255) / 255 * max;
+    }
+  }
+  return data;
+}
+
+async function createDocument(test) {
+  const { w, h, profile = SRGB, depth = 8, transparent = false } = test;
+  const doc = await app.createDocument({
+    width: w, height: h, resolution: 72, mode: "RGBColorMode", depth, profile,
+    fill: transparent ? "transparent" : "white",
+  });
+  const area = test.content || { left: 0, top: 0, w, h };
+  const imageData = await imaging.createImageDataFromBuffer(testImage(area.w, area.h, depth), {
+    width: area.w, height: area.h, components: 3, colorSpace: "RGB", colorProfile: profile,
+  });
+  const layer = transparent ? doc.layers[0] : await doc.createLayer({ name: "content" });
+  await imaging.putPixels({ documentID: doc.id, layerID: layer.id, imageData, targetBounds: { left: area.left, top: area.top } });
+  imageData.dispose();
+  if (test.select) await test.select(doc.selection);
+  return doc;
+}
+
+const modal = (task) => core.executeAsModal(task, { commandName: "MotionSmith gate", timeOut: 10 });
+
+async function pixelCase(name) {
+  const doc = await modal(() => createDocument(cases[name]));
+  try {
+    const layers = doc.layers.length;
+    const states = doc.historyStates.length;
+    const result = await testPixels(echo);
+    result.profile = doc.colorProfileName;
+    result.depth = String(doc.bitsPerChannel);
+    result.newHistoryStates = doc.historyStates.length - states;
+    await modal(() => { doc.activeHistoryState = doc.historyStates[doc.historyStates.length - 2]; });
+    result.undoRestoresLayers = doc.layers.length === layers;
+    return result;
+  } finally {
+    await modal(() => doc.closeWithoutSaving());
+  }
+}
+
+const generation = generationCases({ run, modal, createDocument, waitForFile, sleep });
+
+for (const name of run.cases) {
+  const started = Date.now();
+  let result;
+  try {
+    result = await (cases[name] ? pixelCase(name) : generation[name]());
+  } catch (error) {
+    result = { error: String((error && error.stack) || error) };
+  }
+  result.ms = Date.now() - started;
+  await fs.writeFile(file(`${name}.result`), JSON.stringify(result));
+}
+await fs.writeFile(file("done"), "1");
