@@ -21,5 +21,5 @@ function New-Package($source, $prefix, $target) {
     "$target ($([math]::Round((Get-Item $target).Length / 1KB)) KB)"
 }
 
-New-Package "$root\uxp-plugin" '' "$dist\MotionSmith-PS-$version.ccx"
+New-Package "$root\uxp-plugin" '' "$dist\MotionSmith-LensArt-Photoshop-$version.ccx"
 New-Package "$root\comfy-package" 'motionsmith_ps/' "$dist\motionsmith_ps-$version.zip"

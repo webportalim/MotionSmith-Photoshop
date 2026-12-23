@@ -34,7 +34,7 @@ def load(folder=FOLDER):
             prompt = json.loads((path.parent / sidecar["api"]).read_text("utf-8"))
         except (OSError, ValueError) as error:
             errors.append(f"{path.name}: {error}")
-            logging.error("[MotionSmith PS] %s", errors[-1])
+            logging.error("[MotionSmith LensArt] %s", errors[-1])
         name = sidecar.get("id") or path.name.removesuffix(".ms.json")
         if name in result:
             errors.append(f"{path.name}: id {name} is used twice")

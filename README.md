@@ -1,4 +1,4 @@
-# MotionSmith PS
+# MotionSmith LensArt for Adobe Photoshop
 
 Sends the selection or the canvas in Photoshop to a local ComfyUI and puts the result back as a new masked layer.
 
@@ -38,7 +38,7 @@ The files are written to the `dist` folder.
 
 ## 3. Photoshop plugin
 
-**With Creative Cloud:** Double-click `MotionSmith-PS-<version>.ccx`.
+**With Creative Cloud:** Double-click `MotionSmith-LensArt-Photoshop-<version>.ccx`.
 
 **Without Creative Cloud:** Close Photoshop and run this in the project folder. Keep the folder where it is, because the plugin is loaded from there.
 
@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-plugin.ps1
 
 To uninstall, add `-Remove` at the end.
 
-Open Photoshop: **Plugins > MotionSmith PS**. A green dot at the top means the panel is connected. If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel.
+Open Photoshop: **Plugins > MotionSmith LensArt**. A green dot at the top means the panel is connected. If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel.
 
 ## Updating
 

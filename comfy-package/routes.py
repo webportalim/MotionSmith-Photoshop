@@ -13,7 +13,7 @@ PREFIX = "/motionsmith/ps"
 
 
 def _error(status, error):
-    logging.warning("[MotionSmith PS] rejected request: %s", error)
+    logging.warning("[MotionSmith LensArt] rejected request: %s", error)
     return web.json_response({"error": str(error)}, status=status)
 
 

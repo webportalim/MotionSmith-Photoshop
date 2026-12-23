@@ -13,7 +13,7 @@ REFERENCE_MP = 1.0
 def _job(job_id):
     job = jobs.get(job_id)
     if job is None:
-        raise RuntimeError(f"MotionSmith PS job {job_id!r} is not in memory. Start it from the Photoshop panel.")
+        raise RuntimeError(f"MotionSmith LensArt job {job_id!r} is not in memory. Start it from the Photoshop panel.")
     return job
 
 
@@ -42,7 +42,7 @@ class MSPSInput:
     RETURN_NAMES = ("image", "mask", "width", "height", "source")
     FUNCTION = "load"
     CATEGORY = "MotionSmith"
-    DESCRIPTION = "Pixels and model mask sent by the MotionSmith PS panel, in generation size. In txt2img the image is grey; source is always the document."
+    DESCRIPTION = "Pixels and model mask sent by the MotionSmith LensArt panel, in generation size. In txt2img the image is grey; source is always the document."
 
     def load(self, job_id):
         job = _job(job_id)
