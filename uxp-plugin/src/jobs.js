@@ -60,32 +60,38 @@ function cancel() {
 // canvas enlarged by `grow`.
 function cropFor(mode, { canvas, selection }, grow) {
   if (mode === "outpaint") return computeCrop(newArea(canvas, grow), growCanvas(canvas, grow).canvas, config.crop);
-  if (usesSelection(mode)) return computeCrop(selection, canvas, config.crop);
+  if (usesSelection(mode) || (mode === "enhance" && selection)) return computeCrop(selection, canvas, config.crop);
   if (mode !== "txt2img" || !selection) return { left: 0, top: 0, ...canvas };
   return computeCrop(selection, canvas, { ...config.crop, expand: 0, padMin: 0, padMax: 0, minCrop: 1 });
 }
 
 const hasSize = (doc, { w, h }) => doc.width === w && doc.height === h;
 
-// An outpaint job fits the canvas it was made from and, for later variants, the enlarged one.
-const fits = (doc, { doc: canvas, grow }) =>
-  hasSize(doc, canvas) || Boolean(grow && hasSize(doc, growCanvas(canvas, grow).canvas));
+const scaled = ({ w, h }, scale = 1) => ({ w: w * scale, h: h * scale });
+
+// The canvas after the result is placed: outpaint adds a border, enhance can enlarge the picture.
+const finalCanvas = ({ doc, grow, params }) => (grow ? growCanvas(doc, grow).canvas : scaled(doc, params.scale));
+
+// A job fits the canvas it was made from and, for later variants, the one that its result leaves.
+const fits = (doc, header) => hasSize(doc, header.doc) || hasSize(doc, finalCanvas(header));
 
 // Writes a finished job into the document and frees it in the package.
 async function place(header, documentID) {
   const { job_id: id, mode, workflow, crop, params, grow } = header;
   const target = app.documents.find((d) => d.id === documentID);
+  const first = target && hasSize(target, header.doc); // not enlarged by an earlier variant
   const result = await api.result(id);
   const layerID = await runModal("MotionSmith: yaz", (context) =>
     writeLayer(context, {
       documentID,
-      crop,
+      crop: { ...crop, ...scaled(crop, params.scale) }, // only the whole canvas is enlarged, so left and top stay
       image: result.image,
       components: result.header.image.components,
       mask: result.mask,
       layerName: `MS ${mode.replace("inpaint_", "")} · ${params.seed} · ${workflow}`,
       historyName: `MotionSmith: ${MODE_LABELS[mode]}`,
-      grow: grow && target && hasSize(target, header.doc) ? grow : null,
+      grow: first ? grow : null,
+      scale: first && params.scale > 1 ? params.scale : null,
     })
   );
   await api.deleteJob(id);
@@ -111,7 +117,7 @@ function documentOf(header, clientId) {
 async function placePending(header, clientId) {
   const target = documentOf(header, clientId);
   if (target) return place(header, target.id);
-  const { w, h } = header.grow ? growCanvas(header.doc, header.grow).canvas : header.doc;
+  const { w, h } = finalCanvas(header);
   const doc = await runModal("MotionSmith: yeni döküman", () =>
     app.createDocument({ width: w, height: h, resolution: 72, mode: constants.NewDocumentMode.RGB, depth: 8, profile: SRGB, fill: "white" })
   );
@@ -209,6 +215,11 @@ async function generate(settings, clientId, { onState, onProgress, onPreview }) 
     }
     const masked = settings.mode === "outpaint" || (Boolean(selection) && settings.mode !== "img2img");
     const crop = cropFor(settings.mode, { canvas, selection }, grow);
+    const { scale = 1 } = settings.params;
+    if (scale > 1 && selection) throw new Error("Büyütme tüm görsele uygulanır. Seçimi kaldırın.");
+    if (settings.mode === "enhance" && crop.w * crop.h * scale * scale > config.maxResult) {
+      throw new Error(`Sonuç ${config.maxResult / 1e6} megapikseli geçiyor. Daha küçük bir büyütme seçin.`);
+    }
 
     // Read once: a later variant must not see the earlier ones.
     onState("Okunuyor");

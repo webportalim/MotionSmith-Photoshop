@@ -1,0 +1,65 @@
+{
+  "1": {
+    "class_type": "MSPSInput",
+    "inputs": {
+      "job_id": ""
+    },
+    "_meta": {
+      "title": "MS_INPUT"
+    }
+  },
+  "2": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "seedvr2_3b_fp8_e4m3fn.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "UNETLoader"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+    },
+    "_meta": {
+      "title": "VAELoader"
+    }
+  },
+  "4": {
+    "class_type": "MSPSRestore",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "model": [
+        "2",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "seed": 0,
+      "job_id": ""
+    },
+    "_meta": {
+      "title": "MS_RESTORE"
+    }
+  },
+  "5": {
+    "class_type": "MSPSOutput",
+    "inputs": {
+      "image": [
+        "4",
+        0
+      ],
+      "job_id": ""
+    },
+    "_meta": {
+      "title": "MS_OUTPUT"
+    }
+  }
+}

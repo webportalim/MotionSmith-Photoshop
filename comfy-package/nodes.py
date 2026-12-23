@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import torch
 
@@ -24,6 +25,14 @@ def _to_numpy(image):
     return image[0, ..., :3].cpu().float().numpy() * 255
 
 
+def _visible(job, image):
+    """Where the layer shows something, in the size of `image`. None: everywhere."""
+    if job.layer_mask is None:
+        return None
+    h, w = image.shape[:2]
+    return cv2.resize(job.layer_mask, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
 class MSPSInput:
     @classmethod
     def INPUT_TYPES(cls):
@@ -39,8 +48,10 @@ class MSPSInput:
         job = _job(job_id)
         h, w = job.work_image.shape[:2]
         painted = np.ones((h, w), bool) if job.painted is None else job.painted
-        source = resize(job.original.astype(np.float32), (w, h))
-        return _to_tensor(job.work_image), torch.from_numpy(painted.astype(np.float32))[None], w, h, _to_tensor(source)
+        image = _to_tensor(job.work_image)
+        enhancing = job.header["mode"] == "enhance"  # there the image is the document
+        source = image if enhancing else _to_tensor(resize(job.original.astype(np.float32), (w, h)))
+        return image, torch.from_numpy(painted.astype(np.float32))[None], w, h, source
 
 
 class MSPSReference:
@@ -117,11 +128,12 @@ class MSPSDetail:
 
     def refine(self, image, vae, noise, guider, sampler, sigmas, job_id):
         job = _job(job_id)
-        if not job.header["params"].get("detail"):
+        if job.header["mode"] != "enhance" and not job.header["params"].get("detail"):
             return (image,)
         import comfy.utils  # only inside ComfyUI; the tests import this module without it
 
-        source = stitch(job.original, _to_numpy(image), job.painted)
+        # An enhance job works in its own size, which may be larger than the result.
+        source = _to_numpy(image) if job.header["mode"] == "enhance" else stitch(job.original, _to_numpy(image), job.painted)
         h, w = (-(-side // tiles.CELL) * tiles.CELL for side in source.shape[:2])
         progress = None
         field = None
@@ -140,8 +152,52 @@ class MSPSDetail:
             )
             return _to_numpy(vae.decode(samples))
 
-        result = tiles.refine(source, job.layer_mask, run)
+        result = tiles.refine(source, _visible(job, source), run)
         return (torch.from_numpy(result.astype(np.float32) / 255)[None],)
+
+
+class MSPSRestore:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "model": ("MODEL",),
+                "vae": ("VAE",),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF}),
+                "job_id": ("STRING", {"default": ""}),
+            }
+        }
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "restore"
+    CATEGORY = "MotionSmith"
+    DESCRIPTION = "Makes a blurred, compressed or enlarged image sharp with SeedVR2, in tiles."
+
+    def restore(self, image, model, vae, seed, job_id):
+        # Only inside ComfyUI; the tests import this module without them.
+        import comfy.sample
+        import comfy.utils
+        from comfy_extras.nodes_seedvr import SeedVR2Conditioning
+
+        progress = None
+
+        def run(tile, left, top, count):
+            nonlocal progress
+            progress = progress or comfy.utils.ProgressBar(count)
+            latent = vae.encode(torch.from_numpy(tile / 255)[None, None])
+            positive, negative = SeedVR2Conditioning.execute(model, {"samples": latent}).args
+            noise = comfy.sample.prepare_noise(latent, seed)
+            samples = comfy.sample.sample(
+                model, noise, 1, 1.0, "euler", "simple", positive, negative, latent, disable_pbar=True, seed=seed
+            )
+            result = vae.decode(samples)
+            progress.update(1)
+            return _to_numpy(result.reshape(1, *tile.shape))
+
+        source = _to_numpy(image)
+        result = tiles.refine(source, _visible(_job(job_id), source), run)
+        return (_to_tensor(result),)
 
 
 class MSPSOutput:
@@ -161,5 +217,5 @@ class MSPSOutput:
         return {}
 
 
-NODE_CLASS_MAPPINGS = {"MSPSInput": MSPSInput, "MSPSReference": MSPSReference, "MSPSLora": MSPSLora, "MSPSDetail": MSPSDetail, "MSPSOutput": MSPSOutput}
-NODE_DISPLAY_NAME_MAPPINGS = {"MSPSInput": "MS PS Input", "MSPSReference": "MS PS Reference", "MSPSLora": "MS PS LoRA", "MSPSDetail": "MS PS Detail", "MSPSOutput": "MS PS Output"}
+NODE_CLASS_MAPPINGS = {"MSPSInput": MSPSInput, "MSPSReference": MSPSReference, "MSPSLora": MSPSLora, "MSPSDetail": MSPSDetail, "MSPSRestore": MSPSRestore, "MSPSOutput": MSPSOutput}
+NODE_DISPLAY_NAME_MAPPINGS = {"MSPSInput": "MS PS Input", "MSPSReference": "MS PS Reference", "MSPSLora": "MS PS LoRA", "MSPSDetail": "MS PS Detail", "MSPSRestore": "MS PS Restore", "MSPSOutput": "MS PS Output"}

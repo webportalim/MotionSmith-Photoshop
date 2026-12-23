@@ -290,7 +290,7 @@ class JobRouteTests(AioHTTPTestCase):
         selection = np.zeros((h, w), np.uint8)
         selection[200:300, 200:300] = 255
         header = {
-            "protocol": 2, "job_id": str(uuid.uuid4()), "mode": "inpaint_fill", "workflow": "flux2_klein_9b_inpaint",
+            "protocol": 2, "job_id": str(uuid.uuid4()), "mode": "inpaint_fill", "workflow": "flux2_klein_4b_inpaint",
             "image": {"w": w, "h": h, "components": 4}, "mask": {"w": w, "h": h, "components": 1},
             "params": {"prompt": "a", "seed": 1, "feather": 16, "expand": 32}, **changes,
         }
@@ -323,7 +323,7 @@ class JobRouteTests(AioHTTPTestCase):
 
     async def test_txt2img_uses_the_selection_as_layer_mask(self):
         for masked in (True, False):
-            changes = {"mode": "txt2img", "workflow": "flux2_klein_9b_txt2img", **({} if masked else {"mask": None})}
+            changes = {"mode": "txt2img", "workflow": "flux2_klein_4b_txt2img", **({} if masked else {"mask": None})}
             header, body = self.body(**changes)
             response = await self.client.post("/motionsmith/ps/jobs", data=body)
             self.assertEqual(response.status, 200, await response.text())
@@ -364,6 +364,37 @@ class JobRouteTests(AioHTTPTestCase):
         self.assertGreater(abs(job.work_image[:, 905:] - plain[:, 905:]).mean(), 5)
         self.assertTrue((job.layer_mask[:, 500:] == 255).all())
         jobs.remove(job.id)
+
+    async def test_enhance_works_larger_than_its_result(self):
+        for scale, work in ((1, (1280, 960)), (4, (4619, 3464)), ("selection", (1280, 960))):  # 16 MP at most
+            changes = {"mask": None, "params": {"scale": scale}}
+            if scale == "selection":
+                changes = {"params": {"feather": 16}}
+            header, body = self.body(mode="enhance", workflow="seedvr2_3b_restore", **{**changes, "params": {"seed": 1, **changes["params"]}})
+            with self.subTest(scale=scale):
+                response = await self.client.post("/motionsmith/ps/jobs", data=body)
+                value = await response.json()
+                self.assertEqual(response.status, 200, value)
+                self.assertEqual((value["work"]["w"], value["work"]["h"]), work)
+                job = jobs.get(header["job_id"])
+                patch = stitch.stitch(job.original, job.work_image.astype(np.float32), job.painted)
+                if scale == "selection":
+                    self.assertTrue((job.layer_mask[200:300, 200:300] == 255).all())
+                    self.assertEqual(job.layer_mask[:200 - 2 * 16 - 2].max(), 0)  # rim and blur, a feather each
+                else:
+                    self.assertIsNone(job.layer_mask)
+                    self.assertEqual(patch.shape, (480 * scale, 640 * scale, 3))
+                # Same picture at the same place.
+                small = stitch.resize(patch.astype(np.float32), (640, 480))
+                self.assertLess(abs(small - self.image[..., :3]).mean(), 2)
+                jobs.remove(job.id)
+
+    async def test_bad_enhance_jobs_are_refused(self):
+        for params, masked in (({"scale": 3}, False), ({"scale": 2}, True), ({"scale": True}, False)):
+            with self.subTest(params=params):
+                changes = {} if masked else {"mask": None}
+                body = self.body(mode="enhance", workflow="seedvr2_3b_restore", params={"seed": 1, **params}, **changes)[1]
+                self.assertEqual((await self.client.post("/motionsmith/ps/jobs", data=body)).status, 400)
 
     async def test_bad_jobs_are_refused(self):
         for changes in (

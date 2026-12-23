@@ -8,7 +8,7 @@ from .prepare import check_header, prepare
 from .protocol import PROTOCOL_VERSION, ProtocolError, pack_prefix, read_message
 from .store import jobs
 
-PACKAGE_VERSION = "0.5.0"
+PACKAGE_VERSION = "0.6.0"
 PREFIX = "/motionsmith/ps"
 
 

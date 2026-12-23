@@ -1,0 +1,134 @@
+{
+  "id": "flux2_klein_4b_inpaint",
+  "label": "Klein 4B · Doldur",
+  "api": "flux2_klein_4b_inpaint.api.json",
+  "modes": [
+    "inpaint_fill",
+    "outpaint"
+  ],
+  "size": {
+    "target_mp": 1.0,
+    "multiple": 16
+  },
+  "bind": {
+    "job_id": [
+      [
+        "MS_INPUT",
+        "job_id"
+      ],
+      [
+        "MS_DETAIL",
+        "job_id"
+      ],
+      [
+        "MS_OUTPUT",
+        "job_id"
+      ],
+      [
+        "MS_REFERENCE_POSITIVE",
+        "job_id"
+      ],
+      [
+        "MS_REFERENCE_NEGATIVE",
+        "job_id"
+      ]
+    ],
+    "prompt": [
+      [
+        "MS_PROMPT",
+        "text"
+      ]
+    ],
+    "seed": [
+      [
+        "MS_NOISE",
+        "noise_seed"
+      ]
+    ],
+    "cfg": [
+      [
+        "MS_GUIDER",
+        "cfg"
+      ],
+      [
+        "MS_DETAIL_GUIDER",
+        "cfg"
+      ]
+    ],
+    "schedule_steps": [
+      [
+        "MS_SCHEDULER",
+        "steps"
+      ]
+    ],
+    "schedule_denoise": [
+      [
+        "MS_DENOISE",
+        "denoise"
+      ]
+    ],
+    "lora": [
+      [
+        "MS_LORA",
+        "lora_name"
+      ]
+    ],
+    "lora_strength": [
+      [
+        "MS_LORA",
+        "strength"
+      ]
+    ]
+  },
+  "ui": {
+    "steps": {
+      "default": 4,
+      "min": 1,
+      "max": 12
+    },
+    "cfg": {
+      "default": 1.0,
+      "min": 1.0,
+      "max": 1.5
+    },
+    "denoise": {
+      "default": 1.0,
+      "min": 0.05,
+      "max": 1.0
+    },
+    "negative": {
+      "hidden": true
+    },
+    "detail": {
+      "default": false
+    },
+    "lora": {
+      "default": ""
+    },
+    "lora_strength": {
+      "default": 1.0,
+      "min": -2.0,
+      "max": 2.0
+    },
+    "reference": {}
+  },
+  "requires": {
+    "models": [
+      {
+        "folder": "diffusion_models",
+        "file": "flux-2-klein-4b.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "file": "qwen_3_4b.safetensors"
+      },
+      {
+        "folder": "vae",
+        "file": "flux2-vae.safetensors"
+      }
+    ]
+  },
+  "instructions": {
+    "outpaint": "Remove the noisy border. Outpaint: continue the photo's background and objects into the noisy area so that no noise remains. One seamless, clean, sharp photo."
+  }
+}

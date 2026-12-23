@@ -17,6 +17,8 @@ module.exports = {
   referenceSize: 1024,
   // From this enlargement per axis on, the panel offers the detailed mode.
   detailScale: 1.5,
+  // Largest result of the enhance mode, px. The package has the same limit.
+  maxResult: 100e6,
   // Default denoise per mode. inpaint_fill and txt2img and outpaint always start from noise.
   denoise: { inpaint_fill: 1.0, txt2img: 1.0, outpaint: 1.0, inpaint_refine: 0.45, img2img: 0.55 },
 };

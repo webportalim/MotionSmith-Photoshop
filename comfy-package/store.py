@@ -11,8 +11,8 @@ MAX_JOBS = 8
 class Job:
     id: str
     header: dict
-    original: np.ndarray  # RGB, crop size
-    work_image: np.ndarray  # float RGB 0..255, work size
+    original: np.ndarray  # RGB, crop size; enhance: result size
+    work_image: np.ndarray  # RGB 0..255, work size; float, enhance: 8-bit
     painted: np.ndarray | None  # model mask, work size
     layer_mask: np.ndarray | None  # crop size
     reference: np.ndarray | None = None  # RGB, the user's reference picture

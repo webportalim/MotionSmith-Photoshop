@@ -1,0 +1,47 @@
+{
+  "id": "seedvr2_3b_restore",
+  "label": "SeedVR2 · Netleştir",
+  "api": "seedvr2_3b_restore.api.json",
+  "modes": [
+    "enhance"
+  ],
+  "size": {
+    "target_mp": 1.0,
+    "multiple": 16
+  },
+  "bind": {
+    "job_id": [
+      [
+        "MS_INPUT",
+        "job_id"
+      ],
+      [
+        "MS_RESTORE",
+        "job_id"
+      ],
+      [
+        "MS_OUTPUT",
+        "job_id"
+      ]
+    ],
+    "seed": [
+      [
+        "MS_RESTORE",
+        "seed"
+      ]
+    ]
+  },
+  "ui": {},
+  "requires": {
+    "models": [
+      {
+        "folder": "diffusion_models",
+        "file": "seedvr2_3b_fp8_e4m3fn.safetensors"
+      },
+      {
+        "folder": "vae",
+        "file": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    ]
+  }
+}

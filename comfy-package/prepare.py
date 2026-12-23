@@ -1,3 +1,4 @@
+import math
 import uuid
 
 import cv2
@@ -10,7 +11,12 @@ from .stitch import flatten_alpha, resize
 from .store import Job
 
 INPAINT_MODES = ("inpaint_fill", "inpaint_refine", "outpaint")
-MODES = INPAINT_MODES + ("img2img", "txt2img")
+MODES = INPAINT_MODES + ("img2img", "txt2img", "enhance")
+SCALES = (1, 2, 4)
+MAX_OUTPUT_PIXELS = 100_000_000
+# Enhance works twice as large as the result and shrinks it: small faces and text survive only that way.
+ENHANCE_MARGIN = 2
+ENHANCE_PIXELS = 16_000_000  # above this size the margin gets smaller, down to none
 MAX_EDGE = 1024  # feather and expand, px
 NOISE_CELL = 5  # px, in generation size
 
@@ -38,6 +44,41 @@ def check_header(header):
         raise ProtocolError("inpaint modes need a mask")
     if header["mode"] == "img2img" and masked:
         raise ProtocolError("img2img takes no mask")
+
+
+def _prepare_enhance(message, original):
+    """The result is the crop, enlarged by params.scale. All of it is new, so nothing is masked for the model."""
+    header = message.header
+    h, w = original.shape[:2]
+    scale = header["params"].get("scale", 1)
+    if type(scale) is not int or scale not in SCALES:
+        raise ProtocolError(f"params.scale must be one of {SCALES}")
+    if w * h * scale * scale > MAX_OUTPUT_PIXELS:
+        raise ProtocolError(f"the result would have more than {MAX_OUTPUT_PIXELS // 1_000_000} megapixels")
+    visible = None
+    if message.mask is not None:
+        if scale != 1:
+            raise ProtocolError("a selection cannot be enlarged")
+        selection = _selection(message)
+        # The whole crop is new and in place, so the rim only hides the change.
+        visible = layer_mask(selection, 0, _edge_param(header["params"], "feather"), (w, h), 1)
+    size = (w * scale, h * scale)
+    margin = min(ENHANCE_MARGIN, max(1, math.sqrt(ENHANCE_PIXELS / (size[0] * size[1]))))
+
+    def enlarged(factor):  # 8-bit, because these pictures can be large
+        result = resize(original.astype(np.float32), (round(size[0] * factor), round(size[1] * factor)))
+        return np.clip(np.rint(result), 0, 255).astype(np.uint8)
+
+    target = enlarged(1)
+    return Job(header["job_id"], header, target, target if margin == 1 else enlarged(margin), None, visible)
+
+
+def _selection(message):
+    plane = message.header["mask"]
+    selection = np.frombuffer(message.mask, np.uint8).reshape(plane["h"], plane["w"])
+    if not selection.any():
+        raise ProtocolError("the selection is empty")
+    return selection
 
 
 def _pixels(buffer, plane):
@@ -76,17 +117,17 @@ def prepare(message, size):
     """Buffers to a job in generation size. `size` is the workflow's {"target_mp", "multiple"}."""
     header = message.header
     plane = header["image"]
+    original = _pixels(message.image, plane)
+    if header["mode"] == "enhance":
+        return _prepare_enhance(message, original)
     w, h = plane["w"], plane["h"]
     cell = size["multiple"]
     work = work_size(w, h, size["target_mp"], cell)
-    original = _pixels(message.image, plane)
     reference = None if message.reference is None else _pixels(message.reference, header["reference"])
 
     painted = visible = None
     if message.mask is not None:
-        selection = np.frombuffer(message.mask, np.uint8).reshape(h, w)
-        if not selection.any():
-            raise ProtocolError("the selection is empty")
+        selection = _selection(message)
         if header["mode"] == "outpaint":
             original = _extend_edges(original, selection)
         if header["mode"] == "txt2img":  # nothing around the selection to blend with

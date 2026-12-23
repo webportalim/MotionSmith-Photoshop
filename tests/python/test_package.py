@@ -27,7 +27,7 @@ class PackageTests(unittest.TestCase):
             prompt = {"1": {"class_type": "CoreNode"}, "2": {"class_type": "Other"}}
             errors = package._check_workflow({"sidecar": sidecar, "prompt": prompt, "errors": []})
         self.assertEqual(errors, ["missing node: Other"])
-        self.assertEqual(set(package.NODE_CLASS_MAPPINGS), {"MSPSInput", "MSPSReference", "MSPSLora", "MSPSDetail", "MSPSOutput"})
+        self.assertEqual(set(package.NODE_CLASS_MAPPINGS), {"MSPSInput", "MSPSReference", "MSPSLora", "MSPSDetail", "MSPSRestore", "MSPSOutput"})
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ async function main() {
   for (const [steps, offline] of [[12, 1000], [4, 20000]]) {
     let done = false;
     const params = { prompt: "a red ball", seed: Math.floor(Math.random() * 1e9), steps, cfg: 1 };
-    const { work } = await jobs.generate({ mode: "txt2img", workflow: "flux2_klein_9b_txt2img", params }, clientId, {
+    const { work } = await jobs.generate({ mode: "txt2img", workflow: "flux2_klein_4b_txt2img", params }, clientId, {
       onState() {},
       onProgress() {
         if (!done) cut(offline);

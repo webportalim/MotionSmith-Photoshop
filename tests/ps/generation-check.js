@@ -7,10 +7,11 @@ const { readPixels } = require("../../uxp-plugin/src/ps/read.js");
 const { readMode, readScene } = require("../../uxp-plugin/src/ps/scene.js");
 
 const WORKFLOWS = {
-  inpaint_fill: "flux2_klein_9b_inpaint",
-  img2img: "flux2_klein_9b_img2img",
-  txt2img: "flux2_klein_9b_txt2img",
-  outpaint: "flux2_klein_9b_inpaint",
+  inpaint_fill: "flux2_klein_4b_inpaint",
+  img2img: "flux2_klein_4b_img2img",
+  txt2img: "flux2_klein_4b_txt2img",
+  outpaint: "flux2_klein_4b_inpaint",
+  enhance: "seedvr2_3b_restore",
 };
 const PARAMS = { prompt: "a smooth red ball", seed: 7, steps: 4, cfg: 1 };
 const { REPLACE, EXTEND } = constants.SelectionType;
@@ -20,7 +21,7 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
   let pumping = false;
 
   // Same calls as the panel: ComfyUI's messages go to jobs.handleMessage while generate() waits.
-  async function generate(mode, { onState = () => {}, denoise = 1, detail = false, control, workflow = WORKFLOWS[mode], ...settings } = {}) {
+  async function generate(mode, { onState = () => {}, denoise = 1, detail = false, control, scale, workflow = WORKFLOWS[mode], ...settings } = {}) {
     if (!pumping) {
       pumping = true;
       (async () => {
@@ -32,7 +33,7 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
     }
     const progress = [];
     const callbacks = { onState, onProgress: (value) => progress.push(value), onPreview: () => {} };
-    const value = await jobs.generate({ mode, workflow, params: { ...PARAMS, denoise, detail, ...(control ? { control, control_strength: 0.7 } : {}) }, ...settings }, run.clientId, callbacks);
+    const value = await jobs.generate({ mode, workflow, params: { ...PARAMS, denoise, detail, ...(control ? { control, control_strength: 0.7 } : {}), ...(scale ? { scale } : {}) }, ...settings }, run.clientId, callbacks);
     return { ...value, progress };
   }
 
@@ -324,6 +325,58 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
         const { inside } = changes(without, await composite(doc), 1200, [{ left: 0, top: 0, right: 1200, bottom: 800 }]);
         const result = { reference: [reference.name, reference.w, reference.h, reference.components], changed: inside };
         if (reference.w !== config.referenceSize || inside < 10000) result.error = "the reference had no effect";
+        return result;
+      }),
+    // A selection is replaced in place, in both workflows.
+    ENHANCE: () =>
+      withDocument({ w: 1200, h: 800, select: (s) => s.selectRectangle({ left: 500, top: 300, right: 700, bottom: 500 }) }, async (doc) => {
+        const result = {};
+        for (const workflow of ["seedvr2_3b_restore", "z_image_turbo_detail"]) {
+          const before = await composite(doc);
+          const states = doc.historyStates.length;
+          const { layerID } = await generate("enhance", { workflow, scale: 1 });
+          const reach = 2 * config.feather + 2;
+          const box = { left: 500 - reach, top: 300 - reach, right: 700 + reach, bottom: 500 + reach };
+          result[workflow] = { ...changes(before, await composite(doc), 1200, [box]), mask: await hasMask(doc, layerID), newHistoryStates: doc.historyStates.length - states };
+          const { inside, outside, mask, newHistoryStates } = result[workflow];
+          if (inside < 20000 || outside || !mask || newHistoryStates !== 1) result.error = "wrong enhanced area";
+        }
+        try {
+          await generate("enhance", { scale: 2 });
+          result.error = "a selection was enlarged";
+        } catch (error) {
+          result.message = error.message;
+        }
+        return result;
+      }),
+    // The document grows with the first variant only, and one undo per variant brings it back.
+    ENLARGE: () =>
+      withDocument({ w: 900, h: 600 }, async (doc) => {
+        const states = doc.historyStates.length;
+        await generate("enhance", { scale: 2, variants: 2 });
+        const size = [doc.width, doc.height];
+        const [layer, earlier] = doc.layers[0].layers;
+        const { data, components } = await composite(doc);
+        // The test picture has red rising from left to right and green from top to bottom.
+        // Its noise is redrawn, so only the average tells whether the picture moved.
+        let red = 0;
+        let green = 0;
+        let points = 0;
+        for (let y = 100; y < 1100; y += 50) {
+          for (let x = 100; x < 1700; x += 50) {
+            const i = (y * 1800 + x) * components;
+            red += data[i] - (x / 1800) * 255;
+            green += data[i + 1] - (y / 1200) * 255;
+            points++;
+          }
+        }
+        const shift = Math.max(Math.abs(red), Math.abs(green)) / points;
+        const { left, top, right, bottom } = layer.bounds;
+        const result = { size, bounds: [left, top, right, bottom], shift, variants: Boolean(earlier), newHistoryStates: doc.historyStates.length - states };
+        await modal(() => { doc.activeHistoryState = doc.historyStates[states - 1]; });
+        result.afterUndo = [doc.width, doc.height];
+        const good = size.join() === "1800,1200" && result.bounds.join() === "0,0,1800,1200" && earlier && result.newHistoryStates === 2;
+        if (!good || shift > 5 || result.afterUndo.join() !== "900,600") result.error = "wrong enlarged document";
         return result;
       }),
     CONTROL: () =>

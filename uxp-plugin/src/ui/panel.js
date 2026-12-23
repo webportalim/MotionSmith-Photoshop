@@ -20,6 +20,8 @@ const MAX_GROW = 8192;
 const AUTO = "auto";
 const MAX_VARIANTS = 8;
 const LORAS_SHOWN = 8;
+// Without a prompt Klein 4B can leave the new area black next to dark edges.
+const OUTPAINT_HINT = "Sahneyi kısaca yazın. Boş kalırsa karanlık kenarlar siyah kalabilir.";
 const REMEMBERED = ["prompt", "negative", "variants", "lora_strength", ...Object.values(GROW)]; // text fields
 
 const saved = settings.load();
@@ -28,12 +30,20 @@ const modeChoice = createChoices($("mode"), () => (refresh(), remember()));
 modeChoice.setOptions([
   { value: AUTO, label: "Otomatik" },
   { value: "inpaint_fill", label: "Doldur" },
-  { value: "inpaint_refine", label: "İyileştir" },
+  { value: "inpaint_refine", label: "Değiştir" },
   { value: "img2img", label: "img2img" },
   { value: "txt2img", label: "txt2img" },
   { value: "outpaint", label: "Genişlet" },
+  { value: "enhance", label: "İyileştir" },
 ]);
 modeChoice.value = saved.mode || AUTO;
+const scaleChoice = createChoices($("scale"), () => (refresh(), remember()));
+scaleChoice.setOptions([
+  { value: 1, label: "Aynı boyut" },
+  { value: 2, label: "2x büyüt" },
+  { value: 4, label: "4x büyüt" },
+]);
+scaleChoice.value = saved.scale || 1;
 const workflowChoice = createChoices($("workflow"), () => {
   applyDefaults(chosenWorkflow());
   refresh();
@@ -62,6 +72,8 @@ const loraChoice = createChoices($("lora"), () => {
 loraChoice.value = saved.lora || "";
 const controlChoice = createChoices($("control"), () => remember());
 controlChoice.value = saved.control || null;
+const amountChoice = createChoices($("amount"), () => remember());
+amountChoice.value = saved.amount || null;
 const presetChoice = createChoices($("presets"), () => {
   const { name, prompt, negative } = presets.find((p) => p.name === presetChoice.value);
   $("prompt").value = prompt;
@@ -78,6 +90,7 @@ let connected = false;
 let running = false;
 let workflows = [];
 let modeShown = null; // the mode the workflow and denoise fields were set for
+let recentWorkflows = []; // ids that a mode change replaced, latest first
 let scene = { error: "Açık döküman yok." }; // or { mode, canvas, selection }
 
 function showMessage(text, isError) {
@@ -93,6 +106,8 @@ function remember() {
     source: sourceChoice.value,
     lora: loraChoice.value,
     control: controlChoice.value,
+    scale: scaleChoice.value,
+    amount: amountChoice.value,
     presets,
     // From the config, not the fields: those may hold something that was never applied.
     serverUrl: config.serverUrl,
@@ -117,6 +132,11 @@ function refresh() {
   const supported = Boolean(workflow) && !workflow.errors.length && workflow.modes.includes(mode);
   const growing = mode === "outpaint";
   $("growField").style.display = growing ? "" : "none";
+  $("prompt").setAttribute("placeholder", growing ? OUTPAINT_HINT : "Ne üretilsin?");
+  // Enhance takes no prompt; one left from another mode would change the picture.
+  const enhancing = mode === "enhance";
+  $("prompt").style.display = enhancing ? "none" : "";
+  $("scaleField").style.display = enhancing && !scene.selection ? "" : "none";
   $("scene").textContent = scene.error || describeScene(mode, supported);
   for (const name of NUMBERS) {
     $(name + "Field").style.display = workflow && usesNumber(name, workflow, mode) ? "" : "none";
@@ -126,7 +146,9 @@ function refresh() {
   $("referenceField").style.display = workflow && workflow.ui.reference ? "" : "none";
   $("referenceName").textContent = reference ? `${reference.name} · ${reference.w}x${reference.h}` : "Yok";
   $("controlField").style.display = workflow && workflow.ui.control ? "" : "none";
-  if (workflow && workflow.ui.control) showControl(workflow.ui.control);
+  if (workflow && workflow.ui.control) showOptions(controlChoice, workflow.ui.control);
+  $("amountField").style.display = workflow && workflow.ui.amount ? "" : "none";
+  if (workflow && workflow.ui.amount) showOptions(amountChoice, workflow.ui.amount);
   $("detailField").style.display = supported && offersDetail(mode, workflow) ? "" : "none";
   const ready = connected && !running && supported && hasArea(mode);
   $("generate").disabled = !ready;
@@ -142,10 +164,13 @@ function usesNumber(name, workflow, mode) {
 
 const usesNegative = ({ ui }) => Boolean(ui.negative) && !ui.negative.hidden;
 
-function showControl({ options, default: first }) {
-  if (!options.some((o) => o.value === controlChoice.value)) controlChoice.value = first;
-  controlChoice.setOptions(options);
+function showOptions(choice, { options, default: first }) {
+  if (!options.some((o) => o.value === choice.value)) choice.value = first;
+  choice.setOptions(options);
 }
+
+// A selection is enhanced in place, only the whole picture can be enlarged.
+const chosenScale = () => (scene.selection ? 1 : scaleChoice.value);
 
 // Pixels per side for outpaint, or null while a field is not usable.
 function readGrow() {
@@ -181,6 +206,10 @@ function describeScene(mode, supported) {
   if (mode === "outpaint" && !readGrow()) return `${label} · en az bir kenara 1-${MAX_GROW} px yazın`;
   if (connected && !supported) return `${label} · seçili workflow bu modu desteklemiyor`;
   const { w, h } = cropOf(mode);
+  if (mode === "enhance") {
+    const scale = chosenScale();
+    return `${label} · ${scene.selection ? "seçili alan" : "tüm görsel"} · ${w}x${h}${scale > 1 ? ` → ${w * scale}x${h * scale}` : ""}`;
+  }
   if (!supported) return `${label} · crop ${w}x${h}`;
   const work = sizeOf(mode, chosenWorkflow());
   return `${label} · crop ${w}x${h} · üretim ${work.w}x${work.h}${enlargement(work.scale)}`;
@@ -215,8 +244,10 @@ function selectWorkflow(mode) {
   const current = chosenWorkflow();
   const usable = workflows.filter((w) => !w.errors.length);
   const fits = (w) => w && !w.errors.length && (!mode || w.modes.includes(mode));
-  const selected = fits(current) ? current : usable.find(fits) || usable[0];
+  const recent = recentWorkflows.map((id) => workflows.find((w) => w.id === id));
+  const selected = [current, ...recent, ...usable].find(fits) || usable[0];
   if (!selected) return;
+  if (current && selected !== current) recentWorkflows = [current.id, ...recentWorkflows.filter((id) => id !== current.id)];
   workflowChoice.value = selected.id;
   if (selected !== current || !$("steps").value) applyDefaults(selected);
 }
@@ -345,6 +376,8 @@ function readParams(mode) {
   }
   if (usesNegative(workflow)) params.negative = $("negative").value || "";
   if (workflow.ui.control) params.control = controlChoice.value;
+  if (workflow.ui.amount) params.amount = amountChoice.value;
+  if (mode === "enhance") Object.assign(params, { prompt: "", scale: chosenScale() });
   if (workflow.ui.lora) params.lora = loraChoice.value;
   params.detail = offersDetail(mode, workflow) && detailChoice.value === "detail";
   if (!$("lockSeed").checked || !$("seed").value.trim()) $("seed").value = String(Math.floor(Math.random() * 2 ** 32));
@@ -444,8 +477,15 @@ async function generate() {
       },
       onPreview: showPreview,
     });
-    const scale = Math.max(crop.w / work.w, crop.h / work.h);
-    showMessage(`Tamam · crop ${crop.w}x${crop.h} · üretim ${work.w}x${work.h}${enlargement(scale)}`);
+    const { scale } = request.params;
+    showMessage(
+      mode === "enhance"
+        ? `Tamam · ${crop.w * scale}x${crop.h * scale}`
+        : `Tamam · crop ${crop.w}x${crop.h} · üretim ${work.w}x${work.h}${enlargement(Math.max(crop.w / work.w, crop.h / work.h))}`
+    );
+    if (mode === "outpaint" && !request.params.prompt.trim()) {
+      showMessage("Tamam. Yeni alanda siyah yer kaldıysa sahneyi prompt'a kısaca yazıp yeniden deneyin.");
+    }
   } catch (error) {
     if (error instanceof jobs.Cancelled) {
       showMessage("İptal edildi.");

@@ -22,8 +22,8 @@ async function resultGroup(doc) {
 
 // Adds the patch as a new layer in one history state. Call inside a modal.
 // Pixels are 8-bit sRGB in crop size; without a mask no layer mask is added.
-// `grow` enlarges the canvas in the same step.
-async function writeLayer(executionContext, { documentID, crop, image, components, mask, layerName, historyName, grow }) {
+// `grow` enlarges the canvas in the same step, `scale` the whole picture.
+async function writeLayer(executionContext, { documentID, crop, image, components, mask, layerName, historyName, grow, scale }) {
   const doc = app.documents.find((d) => d.id === documentID);
   if (!doc) throw new Error("Hedef döküman kapatılmış.");
 
@@ -33,6 +33,7 @@ async function writeLayer(executionContext, { documentID, crop, image, component
   const suspension = await executionContext.hostControl.suspendHistory({ documentID, name: historyName });
 
   if (grow) await growDocument(doc, grow);
+  if (scale) await doc.resizeImage(doc.width * scale, doc.height * scale, doc.resolution, constants.ResampleMethod.BICUBICSMOOTHER);
   const group = await resultGroup(doc);
   const layer = await doc.createLayer({ name: layerName });
   layer.move(group, constants.ElementPlacement.PLACEINSIDE);

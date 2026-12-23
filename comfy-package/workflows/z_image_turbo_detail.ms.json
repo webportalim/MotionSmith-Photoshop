@@ -1,0 +1,100 @@
+{
+  "id": "z_image_turbo_detail",
+  "label": "Z-Image Turbo · Detay ekle",
+  "api": "z_image_turbo_detail.api.json",
+  "modes": [
+    "enhance"
+  ],
+  "size": {
+    "target_mp": 1.0,
+    "multiple": 16
+  },
+  "bind": {
+    "job_id": [
+      [
+        "MS_INPUT",
+        "job_id"
+      ],
+      [
+        "MS_RESTORE",
+        "job_id"
+      ],
+      [
+        "MS_DETAIL",
+        "job_id"
+      ],
+      [
+        "MS_OUTPUT",
+        "job_id"
+      ]
+    ],
+    "seed": [
+      [
+        "MS_RESTORE",
+        "seed"
+      ],
+      [
+        "MS_DETAIL_NOISE",
+        "noise_seed"
+      ]
+    ],
+    "detail_denoise": [
+      [
+        "MS_DETAIL_SCHEDULER",
+        "denoise"
+      ]
+    ]
+  },
+  "ui": {
+    "amount": {
+      "default": "medium",
+      "options": [
+        {
+          "value": "low",
+          "label": "Az",
+          "set": {
+            "detail_denoise": 0.12
+          }
+        },
+        {
+          "value": "medium",
+          "label": "Orta",
+          "set": {
+            "detail_denoise": 0.22
+          }
+        },
+        {
+          "value": "high",
+          "label": "Çok",
+          "set": {
+            "detail_denoise": 0.35
+          }
+        }
+      ]
+    }
+  },
+  "requires": {
+    "models": [
+      {
+        "folder": "diffusion_models",
+        "file": "seedvr2_3b_fp8_e4m3fn.safetensors"
+      },
+      {
+        "folder": "vae",
+        "file": "seedvr2_ema_vae_fp16.safetensors"
+      },
+      {
+        "folder": "diffusion_models",
+        "file": "z_image_turbo_nvfp4.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "file": "qwen_3_4b.safetensors"
+      },
+      {
+        "folder": "vae",
+        "file": "ae.safetensors"
+      }
+    ]
+  }
+}
