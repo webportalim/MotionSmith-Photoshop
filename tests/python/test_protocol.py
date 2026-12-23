@@ -77,7 +77,7 @@ class EchoTests(AioHTTPTestCase):
                 with self.subTest(components=components, mask=mask):
                     size = 700 * 500 * (components + mask)
                     payload = bytes(i * 7 % 251 for i in range(size))
-                    sent = body(header(700, 500, components, mask, prompt="ığüşöç 🎨"), payload)
+                    sent = body(header(700, 500, components, mask, prompt="éñ漢字 🎨"), payload)
                     response, received = await self.post(sent)
                     self.assertEqual(response.status, 200)
                     self.assertEqual(received, sent)

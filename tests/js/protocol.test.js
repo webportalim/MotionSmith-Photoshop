@@ -6,7 +6,7 @@ const fixture = require("../protocol_fixture.json");
 const header = (components, mask) => ({
   image: { w: 3, h: 2, components },
   mask: mask ? { w: 3, h: 2, components: 1 } : null,
-  params: { prompt: "ığüşöç 🎨 \"x\"\n" },
+  params: { prompt: "éñ漢字 🎨 \"x\"\n" },
 });
 const ramp = (n) => Uint8Array.from({ length: n }, (_, i) => (i * 37) % 256);
 
