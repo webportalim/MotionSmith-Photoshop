@@ -1,6 +1,6 @@
 {
   "id": "flux2_klein_4b_inpaint",
-  "label": "Klein 4B · Doldur",
+  "label": "Klein 4B · Fill",
   "api": "flux2_klein_4b_inpaint.api.json",
   "modes": [
     "inpaint_fill",

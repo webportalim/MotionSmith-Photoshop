@@ -21,27 +21,27 @@ const AUTO = "auto";
 const MAX_VARIANTS = 8;
 const LORAS_SHOWN = 8;
 // Without a prompt Klein 4B can leave the new area black next to dark edges.
-const OUTPAINT_HINT = "Sahneyi kısaca yazın. Boş kalırsa karanlık kenarlar siyah kalabilir.";
+const OUTPAINT_HINT = "Describe the scene briefly. If left empty, dark edges may stay black.";
 const REMEMBERED = ["prompt", "negative", "variants", "lora_strength", ...Object.values(GROW)]; // text fields
 
 const saved = settings.load();
 
 const modeChoice = createChoices($("mode"), () => (refresh(), remember()));
 modeChoice.setOptions([
-  { value: AUTO, label: "Otomatik" },
-  { value: "inpaint_fill", label: "Doldur" },
-  { value: "inpaint_refine", label: "Değiştir" },
+  { value: AUTO, label: "Auto" },
+  { value: "inpaint_fill", label: "Fill" },
+  { value: "inpaint_refine", label: "Replace" },
   { value: "img2img", label: "img2img" },
   { value: "txt2img", label: "txt2img" },
-  { value: "outpaint", label: "Genişlet" },
-  { value: "enhance", label: "İyileştir" },
+  { value: "outpaint", label: "Outpaint" },
+  { value: "enhance", label: "Enhance" },
 ]);
 modeChoice.value = saved.mode || AUTO;
 const scaleChoice = createChoices($("scale"), () => (refresh(), remember()));
 scaleChoice.setOptions([
-  { value: 1, label: "Aynı boyut" },
-  { value: 2, label: "2x büyüt" },
-  { value: 4, label: "4x büyüt" },
+  { value: 1, label: "Same size" },
+  { value: 2, label: "Enlarge 2x" },
+  { value: 4, label: "Enlarge 4x" },
 ]);
 scaleChoice.value = saved.scale || 1;
 const workflowChoice = createChoices($("workflow"), () => {
@@ -52,15 +52,15 @@ const workflowChoice = createChoices($("workflow"), () => {
 workflowChoice.value = saved.workflow || null;
 const detailChoice = createChoices($("detail"), () => remember());
 detailChoice.setOptions([
-  { value: "fast", label: "Hızlı" },
-  { value: "detail", label: "Detaylı" },
+  { value: "fast", label: "Fast" },
+  { value: "detail", label: "Detailed" },
 ]);
 detailChoice.value = saved.detail || "fast";
 const sourceChoice = createChoices($("source"), () => remember());
 sourceChoice.setOptions([
-  { value: "composite", label: "Görünen" },
-  { value: "clean", label: "Önceki üretimler hariç" },
-  { value: "layer", label: "Aktif katman" },
+  { value: "composite", label: "Visible" },
+  { value: "clean", label: "Without earlier results" },
+  { value: "layer", label: "Active layer" },
 ]);
 sourceChoice.value = saved.source || "composite";
 const loraChoice = createChoices($("lora"), () => {
@@ -91,7 +91,7 @@ let running = false;
 let workflows = [];
 let modeShown = null; // the mode the workflow and denoise fields were set for
 let recentWorkflows = []; // ids that a mode change replaced, latest first
-let scene = { error: "Açık döküman yok." }; // or { mode, canvas, selection }
+let scene = { error: "No document is open." }; // or { mode, canvas, selection }
 
 function showMessage(text, isError) {
   $("message").textContent = text;
@@ -132,7 +132,7 @@ function refresh() {
   const supported = Boolean(workflow) && !workflow.errors.length && workflow.modes.includes(mode);
   const growing = mode === "outpaint";
   $("growField").style.display = growing ? "" : "none";
-  $("prompt").setAttribute("placeholder", growing ? OUTPAINT_HINT : "Ne üretilsin?");
+  $("prompt").setAttribute("placeholder", growing ? OUTPAINT_HINT : "What should be generated?");
   // Enhance takes no prompt; one left from another mode would change the picture.
   const enhancing = mode === "enhance";
   $("prompt").style.display = enhancing ? "none" : "";
@@ -144,7 +144,7 @@ function refresh() {
   $("negative").style.display = workflow && usesNegative(workflow) ? "" : "none";
   $("loraField").style.display = workflow && workflow.ui.lora ? "" : "none";
   $("referenceField").style.display = workflow && workflow.ui.reference ? "" : "none";
-  $("referenceName").textContent = reference ? `${reference.name} · ${reference.w}x${reference.h}` : "Yok";
+  $("referenceName").textContent = reference ? `${reference.name} · ${reference.w}x${reference.h}` : "None";
   $("controlField").style.display = workflow && workflow.ui.control ? "" : "none";
   if (workflow && workflow.ui.control) showOptions(controlChoice, workflow.ui.control);
   $("amountField").style.display = workflow && workflow.ui.amount ? "" : "none";
@@ -198,21 +198,21 @@ const offersDetail = (mode, workflow) =>
   Boolean(workflow.ui.detail) &&
   sizeOf(mode, workflow).scale > config.detailScale;
 
-const enlargement = (scale) => (scale > 1 ? ` · ${scale.toFixed(1)}x büyütme` : "");
+const enlargement = (scale) => (scale > 1 ? ` · ${scale.toFixed(1)}x upscaling` : "");
 
 function describeScene(mode, supported) {
   const label = MODE_LABELS[mode];
-  if (usesSelection(mode) && !scene.selection) return `${label} · seçim gerekli`;
-  if (mode === "outpaint" && !readGrow()) return `${label} · en az bir kenara 1-${MAX_GROW} px yazın`;
-  if (connected && !supported) return `${label} · seçili workflow bu modu desteklemiyor`;
+  if (usesSelection(mode) && !scene.selection) return `${label} · selection needed`;
+  if (mode === "outpaint" && !readGrow()) return `${label} · enter 1-${MAX_GROW} px for at least one side`;
+  if (connected && !supported) return `${label} · the chosen workflow does not support this mode`;
   const { w, h } = cropOf(mode);
   if (mode === "enhance") {
     const scale = chosenScale();
-    return `${label} · ${scene.selection ? "seçili alan" : "tüm görsel"} · ${w}x${h}${scale > 1 ? ` → ${w * scale}x${h * scale}` : ""}`;
+    return `${label} · ${scene.selection ? "selected area" : "whole image"} · ${w}x${h}${scale > 1 ? ` → ${w * scale}x${h * scale}` : ""}`;
   }
   if (!supported) return `${label} · crop ${w}x${h}`;
   const work = sizeOf(mode, chosenWorkflow());
-  return `${label} · crop ${w}x${h} · üretim ${work.w}x${work.h}${enlargement(work.scale)}`;
+  return `${label} · crop ${w}x${h} · generated at ${work.w}x${work.h}${enlargement(work.scale)}`;
 }
 
 // For the label Photoshop is not waited for (timeOut 0): an old label is better than a blocked
@@ -220,7 +220,7 @@ function describeScene(mode, supported) {
 async function updateScene(timeOut) {
   const doc = app.activeDocument;
   if (!doc) {
-    scene = { error: "Açık döküman yok." };
+    scene = { error: "No document is open." };
   } else {
     try {
       const value = readScene(doc);
@@ -266,7 +266,7 @@ async function loadWorkflows() {
     }))
   );
   selectWorkflow(chosenMode());
-  if (workflows.every((w) => w.errors.length)) showMessage("Kullanılabilir workflow yok. Eksikler listede yazıyor.", true);
+  if (workflows.every((w) => w.errors.length)) showMessage("No workflow can be used. The list shows what is missing.", true);
 }
 
 // The chosen LoRA and what matches the search. ComfyUI does not tell which model a file is for.
@@ -275,7 +275,7 @@ function showLoras() {
   const matches = words.length ? loras.filter((name) => words.every((word) => name.toLowerCase().includes(word))) : [];
   const names = [loraChoice.value, ...matches.slice(0, LORAS_SHOWN)].filter((name, i, all) => name && all.indexOf(name) === i);
   loraChoice.setOptions([
-    { value: "", label: "Yok" },
+    { value: "", label: "None" },
     ...names.map((value) => ({ value, label: value.replace(/^.*[\\/]/, "").replace(/\.[^.]+$/, "") })),
   ]);
 }
@@ -290,23 +290,23 @@ const showPresets = () => presetChoice.setOptions(presets.map(({ name }) => ({ v
 
 function savePreset() {
   const name = $("presetName").value.trim();
-  if (!name) return showMessage("Ön ayar için bir ad yazın.", true);
+  if (!name) return showMessage("Enter a name for the preset.", true);
   const preset = { name, prompt: $("prompt").value || "", negative: $("negative").value || "" };
   presets = [...presets.filter((p) => p.name !== name), preset];
   presetChoice.value = name;
   showPresets();
   remember();
-  showMessage(`Ön ayar kaydedildi: ${name}`);
+  showMessage(`Preset saved: ${name}`);
 }
 
 function deletePreset() {
   const name = $("presetName").value.trim();
-  if (!presets.some((p) => p.name === name)) return showMessage("Silinecek ön ayarı seçin.", true);
+  if (!presets.some((p) => p.name === name)) return showMessage("Choose the preset to delete.", true);
   presets = presets.filter((p) => p.name !== name);
   $("presetName").value = "";
   showPresets();
   remember();
-  showMessage(`Ön ayar silindi: ${name}`);
+  showMessage(`Preset deleted: ${name}`);
 }
 
 const applySettings = () =>
@@ -320,7 +320,7 @@ function saveSettings() {
     return showMessage(error.message, true);
   }
   remember();
-  showMessage("Ayarlar kaydedildi.");
+  showMessage("Settings saved.");
   refresh();
   if (config.serverUrl !== serverUrl) reconnect();
 }
@@ -328,7 +328,7 @@ function saveSettings() {
 async function takeReference() {
   try {
     reference = await jobs.readReference();
-    showMessage(`Referans alındı: ${reference.name}`);
+    showMessage(`Reference set: ${reference.name}`);
   } catch (error) {
     showMessage(error.message || String(error), true);
   }
@@ -343,7 +343,7 @@ function dropReference() {
 async function freeMemory() {
   try {
     await api.freeMemory();
-    showMessage("ComfyUI modelleri bellekten çıkarıyor.");
+    showMessage("ComfyUI is unloading its models.");
   } catch (error) {
     showMessage(error.message, true);
   }
@@ -370,7 +370,7 @@ function readParams(mode) {
     const ui = workflow.ui[name];
     const value = readNumber(name);
     if (!(value >= ui.min && value <= ui.max)) {
-      throw new Error(`${name}: ${ui.min} ile ${ui.max} arasında olmalı.`);
+      throw new Error(`${name} must be from ${ui.min} to ${ui.max}.`);
     }
     params[name] = value;
   }
@@ -382,7 +382,7 @@ function readParams(mode) {
   params.detail = offersDetail(mode, workflow) && detailChoice.value === "detail";
   if (!$("lockSeed").checked || !$("seed").value.trim()) $("seed").value = String(Math.floor(Math.random() * 2 ** 32));
   params.seed = readNumber("seed");
-  if (!Number.isSafeInteger(params.seed) || params.seed < 0) throw new Error("Seed sıfır veya pozitif tam sayı olmalı.");
+  if (!Number.isSafeInteger(params.seed) || params.seed < 0) throw new Error("Seed must be zero or a positive whole number.");
   return params;
 }
 
@@ -421,8 +421,8 @@ function pendingRow(header) {
     });
     buttons.appendChild(button);
   };
-  add(jobs.documentOf(header, clientId) ? "Yerleştir" : "Yeni dökümanda aç", () => jobs.placePending(header, clientId));
-  add("Sil", () => api.deleteJob(header.job_id));
+  add(jobs.documentOf(header, clientId) ? "Place" : "Open in new document", () => jobs.placePending(header, clientId));
+  add("Delete", () => api.deleteJob(header.job_id));
   row.appendChild(buttons);
   return row;
 }
@@ -438,7 +438,7 @@ async function refreshPending() {
   $("pending").innerHTML = "";
   if (!list.length) return;
   const title = document.createElement("sp-label");
-  title.textContent = "Bekleyen sonuçlar";
+  title.textContent = "Waiting results";
   $("pending").appendChild(title);
   for (const header of list) $("pending").appendChild(pendingRow(header));
 }
@@ -456,7 +456,7 @@ async function generate() {
     const mode = chosenMode();
     const variants = readNumber("variants");
     if (!Number.isInteger(variants) || variants < 1 || variants > MAX_VARIANTS) {
-      throw new Error(`Varyant: 1 ile ${MAX_VARIANTS} arasında tam sayı olmalı.`);
+      throw new Error(`Variants must be a whole number from 1 to ${MAX_VARIANTS}.`);
     }
     remember();
     const request = {
@@ -468,32 +468,32 @@ async function generate() {
       grow: mode === "outpaint" ? readGrow() : null,
       reference: chosenWorkflow().ui.reference ? reference : null,
     };
-    if (mode === "outpaint" && !request.grow) throw new Error(`Outpaint için en az bir kenara 1-${MAX_GROW} px yazın.`);
+    if (mode === "outpaint" && !request.grow) throw new Error(`For outpaint, enter 1-${MAX_GROW} px for at least one side.`);
     const { crop, work } = await jobs.generate(request, clientId, {
       onState: (text) => showMessage(text + "…"),
       onProgress: (value, detailing, label) => {
         setProgress(value);
-        showMessage(`${label}${detailing ? "Detaylandırılıyor" : "Üretiliyor"}… %${Math.round(value * 100)}`);
+        showMessage(`${label}${detailing ? "Adding detail" : "Generating"}… ${Math.round(value * 100)}%`);
       },
       onPreview: showPreview,
     });
     const { scale } = request.params;
     showMessage(
       mode === "enhance"
-        ? `Tamam · ${crop.w * scale}x${crop.h * scale}`
-        : `Tamam · crop ${crop.w}x${crop.h} · üretim ${work.w}x${work.h}${enlargement(Math.max(crop.w / work.w, crop.h / work.h))}`
+        ? `Done · ${crop.w * scale}x${crop.h * scale}`
+        : `Done · crop ${crop.w}x${crop.h} · generated at ${work.w}x${work.h}${enlargement(Math.max(crop.w / work.w, crop.h / work.h))}`
     );
     if (mode === "outpaint" && !request.params.prompt.trim()) {
-      showMessage("Tamam. Yeni alanda siyah yer kaldıysa sahneyi prompt'a kısaca yazıp yeniden deneyin.");
+      showMessage("Done. If the new area has black parts, describe the scene briefly in the prompt and try again.");
     }
   } catch (error) {
     if (error instanceof jobs.Cancelled) {
-      showMessage("İptal edildi.");
+      showMessage("Cancelled.");
     } else {
       console.error(error);
       const text = error.message || String(error);
       const memory = /out of memory|allocation on device/i.test(text);
-      showMessage(memory ? "Ekran kartı belleği yetmedi. \"Belleği boşalt\" düğmesine basıp yeniden deneyin." : text, true);
+      showMessage(memory ? "The graphics card ran out of memory. Press \"Free memory\" and try again." : text, true);
     }
   } finally {
     running = false;
@@ -543,9 +543,9 @@ const reconnect = connect(clientId, {
       const { package: installed } = await api.health();
       await loadWorkflows();
       await loadLoras();
-      setConnection(true, "ComfyUI bağlı");
+      setConnection(true, "ComfyUI connected");
       if (installed !== versions.plugin) {
-        showMessage(`Sürümler farklı: ComfyUI paketi ${installed}, Photoshop eklentisi ${versions.plugin}. Eski olanı güncelleyin.`, true);
+        showMessage(`Versions differ: ComfyUI package ${installed}, Photoshop plugin ${versions.plugin}. Update the older one.`, true);
       }
       await jobs.handleReconnect();
       await refreshPending();
@@ -553,7 +553,7 @@ const reconnect = connect(clientId, {
       setConnection(false, error.message);
     }
   },
-  onClose: () => setConnection(false, "ComfyUI'a bağlanılamıyor"),
+  onClose: () => setConnection(false, "Cannot connect to ComfyUI"),
   onMessage(message) {
     jobs.handleMessage(message);
     // The queue changed: a job of an earlier panel session may be ready.

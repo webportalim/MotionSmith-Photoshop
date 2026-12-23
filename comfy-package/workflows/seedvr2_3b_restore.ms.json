@@ -1,6 +1,6 @@
 {
   "id": "seedvr2_3b_restore",
-  "label": "SeedVR2 · Netleştir",
+  "label": "SeedVR2 · Sharpen",
   "api": "seedvr2_3b_restore.api.json",
   "modes": [
     "enhance"

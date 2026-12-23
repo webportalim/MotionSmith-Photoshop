@@ -54,7 +54,7 @@ async function readLayer(documentID, layer, canvas, longSide) {
   const box = { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(canvas.w, right), bottom: Math.min(canvas.h, bottom) };
   const w = box.right - box.left;
   const h = box.bottom - box.top;
-  if (w <= 0 || h <= 0) throw new Error("Seçili katmanda tuval içinde görüntü yok.");
+  if (w <= 0 || h <= 0) throw new Error("The selected layer has no pixels inside the canvas.");
   const options = { documentID, layerID: layer.id, sourceBounds: box, colorSpace: "RGB", colorProfile: SRGB, applyAlpha: false };
   if (Math.max(w, h) > longSide) options.targetSize = w >= h ? { width: longSide } : { height: longSide };
   const { imageData } = await imaging.getPixels(options);

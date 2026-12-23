@@ -130,7 +130,7 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
     let cancelledAt = null;
     const started = generate("img2img", {
       onState: (state) => {
-        if (state !== "Kuyrukta") return;
+        if (state !== "Queued") return;
         later = (async () => {
           const id = other || (await sleep(300), await queueOther());
           await sleep(when);
@@ -167,7 +167,7 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
         let opened = null;
         const generated = generate("inpaint_fill", {
           onState: (state) => {
-            if (state === "Kuyrukta") opened = modal(() => createDocument({ w: 800, h: 600 }));
+            if (state === "Queued") opened = modal(() => createDocument({ w: 800, h: 600 }));
           },
         });
         await generated;
@@ -189,7 +189,7 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
         await generate("img2img");
         return { error: "CMYK was accepted" };
       } catch (error) {
-        return { message: error.message, ...(/RGB 8 veya 16-bit/.test(error.message) ? {} : { error: "wrong message" }) };
+        return { message: error.message, ...(/RGB document/.test(error.message) ? {} : { error: "wrong message" }) };
       } finally {
         await modal(() => doc.closeWithoutSaving());
       }
@@ -406,7 +406,7 @@ function generationCases({ run, modal, createDocument, waitForFile, sleep }) {
         let changed = null;
         let message = "placed";
         try {
-          await generate("inpaint_fill", { onState: (state) => { if (state === "Kuyrukta") changed = modal(() => change(doc)); } });
+          await generate("inpaint_fill", { onState: (state) => { if (state === "Queued") changed = modal(() => change(doc)); } });
         } catch (error) {
           message = error.message;
         }

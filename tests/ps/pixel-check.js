@@ -43,11 +43,11 @@ function withAlpha({ data, components }) {
 // echo(header, image, mask) resolves to the unpacked answer.
 async function testPixels(echo) {
   const doc = app.activeDocument;
-  if (!doc) throw new Error("Açık döküman yok.");
+  if (!doc) throw new Error("No document is open.");
   const { documentID, canvas, selection } = readScene(doc);
   const crop = selection ? computeCrop(selection, canvas, config.crop) : { left: 0, top: 0, ...canvas };
 
-  const source = await runModal("MotionSmith: oku", async () => ({
+  const source = await runModal("MotionSmith: read", async () => ({
     pixels: await readPixels(documentID, crop),
     mask: selection ? await readSelection(documentID, crop) : null,
   }));
@@ -64,7 +64,7 @@ async function testPixels(echo) {
     source.mask
   );
 
-  const layerID = await runModal("MotionSmith: yaz", (context) =>
+  const layerID = await runModal("MotionSmith: write", (context) =>
     writeLayer(context, {
       documentID,
       crop,
@@ -76,7 +76,7 @@ async function testPixels(echo) {
     })
   );
 
-  return runModal("MotionSmith: karşılaştır", async () => {
+  return runModal("MotionSmith: compare", async () => {
     const before = withAlpha(source.pixels);
     const layer = withAlpha(await readPixels(documentID, crop, layerID));
     const composite = withAlpha(await readPixels(documentID, crop));

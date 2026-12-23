@@ -3,10 +3,10 @@
 const MODE_LABELS = {
   txt2img: "txt2img",
   img2img: "img2img",
-  inpaint_fill: "Inpaint · doldur",
-  inpaint_refine: "Inpaint · değiştir",
+  inpaint_fill: "Inpaint · fill",
+  inpaint_refine: "Inpaint · replace",
   outpaint: "Outpaint",
-  enhance: "İyileştir",
+  enhance: "Enhance",
 };
 
 const TOLERANCE = 2; // 8-bit levels

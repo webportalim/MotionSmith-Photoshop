@@ -9,7 +9,7 @@ function readScene(doc) {
   const depth = doc.bitsPerChannel;
   const supportedDepth = depth === constants.BitsPerChannelType.EIGHT || depth === constants.BitsPerChannelType.SIXTEEN;
   if (doc.mode !== constants.DocumentMode.RGB || !supportedDepth) {
-    throw new Error("RGB 8 veya 16-bit döküman gerekli.");
+    throw new Error("An RGB document with 8 or 16 bits is needed.");
   }
   const canvas = { w: doc.width, h: doc.height };
   const bounds = doc.selection.bounds;
@@ -18,7 +18,7 @@ function readScene(doc) {
 
 async function readMode(scene, timeOut) {
   const { data, components } = await runModal(
-    "MotionSmith: mod",
+    "MotionSmith: mode",
     () => readThumbnail(scene.documentID, scene.canvas),
     timeOut
   );

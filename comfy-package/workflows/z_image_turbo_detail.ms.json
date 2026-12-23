@@ -1,6 +1,6 @@
 {
   "id": "z_image_turbo_detail",
-  "label": "Z-Image Turbo · Detay ekle",
+  "label": "Z-Image Turbo · Add detail",
   "api": "z_image_turbo_detail.api.json",
   "modes": [
     "enhance"
@@ -51,21 +51,21 @@
       "options": [
         {
           "value": "low",
-          "label": "Az",
+          "label": "Low",
           "set": {
             "detail_denoise": 0.12
           }
         },
         {
           "value": "medium",
-          "label": "Orta",
+          "label": "Medium",
           "set": {
             "detail_denoise": 0.22
           }
         },
         {
           "value": "high",
-          "label": "Çok",
+          "label": "High",
           "set": {
             "detail_denoise": 0.35
           }

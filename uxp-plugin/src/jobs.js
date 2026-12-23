@@ -45,8 +45,8 @@ async function handleReconnect() {
   if (!job || !job.queued) return;
   const state = await api.jobState(job.id);
   if (state === "success") job.resolve();
-  else if (state === "error") job.reject(new Error("Üretim ComfyUI'da hata verdi veya durduruldu."));
-  else if (state === "lost") job.reject(new Error("ComfyUI yeniden başlatılmış, üretim kayboldu."));
+  else if (state === "error") job.reject(new Error("The job failed or was stopped in ComfyUI."));
+  else if (state === "lost") job.reject(new Error("ComfyUI was restarted and the job was lost."));
 }
 
 // generate() stops at its next step and takes the job out of ComfyUI.
@@ -81,7 +81,7 @@ async function place(header, documentID) {
   const target = app.documents.find((d) => d.id === documentID);
   const first = target && hasSize(target, header.doc); // not enlarged by an earlier variant
   const result = await api.result(id);
-  const layerID = await runModal("MotionSmith: yaz", (context) =>
+  const layerID = await runModal("MotionSmith: write", (context) =>
     writeLayer(context, {
       documentID,
       crop: { ...crop, ...scaled(crop, params.scale) }, // only the whole canvas is enlarged, so left and top stay
@@ -118,7 +118,7 @@ async function placePending(header, clientId) {
   const target = documentOf(header, clientId);
   if (target) return place(header, target.id);
   const { w, h } = finalCanvas(header);
-  const doc = await runModal("MotionSmith: yeni döküman", () =>
+  const doc = await runModal("MotionSmith: new document", () =>
     app.createDocument({ width: w, height: h, resolution: 72, mode: constants.NewDocumentMode.RGB, depth: 8, profile: SRGB, fill: "white" })
   );
   return place(header, doc.id);
@@ -128,12 +128,12 @@ async function placePending(header, clientId) {
 async function readSource(context, doc, crop, source) {
   if (source === "layer") {
     const [layer, ...others] = doc.activeLayers;
-    if (!layer || others.length || layer.kind === constants.LayerKind.GROUP) throw new Error("Kaynak için tek bir katman seçin.");
+    if (!layer || others.length || layer.kind === constants.LayerKind.GROUP) throw new Error("Select a single layer as the source.");
     return readPixels(doc.id, crop, layer.id);
   }
   const group = source === "clean" ? findGroup(doc) : null;
   if (!group || !group.visible) return readPixels(doc.id, crop);
-  const suspension = await context.hostControl.suspendHistory({ documentID: doc.id, name: "MotionSmith: oku" });
+  const suspension = await context.hostControl.suspendHistory({ documentID: doc.id, name: "MotionSmith: read" });
   try {
     group.visible = false;
     return await readPixels(doc.id, crop);
@@ -161,11 +161,11 @@ async function readForOutpaint(context, doc, canvas, crop, grow, source) {
 // The active layer as the reference picture for generate().
 async function readReference() {
   const doc = app.activeDocument;
-  if (!doc) throw new Error("Açık döküman yok.");
+  if (!doc) throw new Error("No document is open.");
   const { canvas } = readScene(doc);
   const [layer, ...others] = doc.activeLayers;
-  if (!layer || others.length || layer.kind === constants.LayerKind.GROUP) throw new Error("Referans için tek bir katman seçin.");
-  const picture = await runModal("MotionSmith: referans", () => readLayer(doc.id, layer, canvas, config.referenceSize));
+  if (!layer || others.length || layer.kind === constants.LayerKind.GROUP) throw new Error("Select a single layer as the reference.");
+  const picture = await runModal("MotionSmith: reference", () => readLayer(doc.id, layer, canvas, config.referenceSize));
   return { ...picture, name: layer.name };
 }
 
@@ -180,9 +180,9 @@ async function runJob(run, header, source, clientId, onState) {
     return value;
   };
   try {
-    onState("Hazırlanıyor");
+    onState("Preparing");
     const { prompt, work } = await step(api.createJob(header, source.pixels.data, source.mask, source.reference));
-    onState("Kuyrukta");
+    onState("Queued");
     run.detailNode = Object.keys(prompt).find((key) => prompt[key].class_type === "MSPSDetail");
     run.queued = true;
     await step(api.queue(id, prompt, clientId));
@@ -201,29 +201,29 @@ async function runJob(run, header, source, clientId, onState) {
 // outpaint, reference: from readReference. Every variant uses the next seed and
 // becomes its own layer on top of the earlier ones. Resolves to { layerID, crop, work }.
 async function generate(settings, clientId, { onState, onProgress, onPreview }) {
-  if (active) throw new Error("Bir üretim zaten sürüyor.");
+  if (active) throw new Error("A job is already running.");
   const run = { cancelled: false, onProgress, onPreview };
   active = run;
   try {
     const doc = app.activeDocument;
-    if (!doc) throw new Error("Açık döküman yok.");
+    if (!doc) throw new Error("No document is open.");
     const { documentID, canvas, selection } = readScene(doc);
-    if (usesSelection(settings.mode) && !selection) throw new Error("Bu mod için seçim gerekli.");
+    if (usesSelection(settings.mode) && !selection) throw new Error("This mode needs a selection.");
     const { grow = null, reference = null } = settings;
     if (settings.mode === "outpaint" && !(grow.left || grow.top || grow.right || grow.bottom)) {
-      throw new Error("Outpaint için en az bir kenara piksel yazın.");
+      throw new Error("For outpaint, enter the pixels for at least one side.");
     }
     const masked = settings.mode === "outpaint" || (Boolean(selection) && settings.mode !== "img2img");
     const crop = cropFor(settings.mode, { canvas, selection }, grow);
     const { scale = 1 } = settings.params;
-    if (scale > 1 && selection) throw new Error("Büyütme tüm görsele uygulanır. Seçimi kaldırın.");
+    if (scale > 1 && selection) throw new Error("Only the whole image can be enlarged. Remove the selection.");
     if (settings.mode === "enhance" && crop.w * crop.h * scale * scale > config.maxResult) {
-      throw new Error(`Sonuç ${config.maxResult / 1e6} megapikseli geçiyor. Daha küçük bir büyütme seçin.`);
+      throw new Error(`The result would exceed ${config.maxResult / 1e6} megapixels. Choose a smaller size.`);
     }
 
     // Read once: a later variant must not see the earlier ones.
-    onState("Okunuyor");
-    const source = await runModal("MotionSmith: oku", async (context) => {
+    onState("Reading");
+    const source = await runModal("MotionSmith: read", async (context) => {
       if (settings.mode === "outpaint") return readForOutpaint(context, doc, canvas, crop, grow, settings.source);
       return {
         pixels: await readSource(context, doc, crop, settings.source),
@@ -255,11 +255,11 @@ async function generate(settings, clientId, { onState, onProgress, onPreview }) 
       const state = (text) => onState(run.label + text);
       const work = await runJob(run, header, source, clientId, state);
 
-      state("Yerleştiriliyor");
+      state("Placing");
       const target = app.documents.find((d) => d.id === documentID);
-      if (!target) throw new Error("Döküman kapatılmış, sonuç bekleyenlerde.");
+      if (!target) throw new Error("The document was closed. The result is under Waiting results.");
       if (!fits(target, header)) {
-        throw new Error("Tuval boyutu değişti, sonuç bekleyenlerde.");
+        throw new Error("The canvas size changed. The result is under Waiting results.");
       }
       const layerID = await place(header, documentID);
       result = { layerID, crop, work };

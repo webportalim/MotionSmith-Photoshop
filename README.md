@@ -12,8 +12,8 @@ Photoshop'taki seçimi veya tuvali yerel ComfyUI'a gönderir, sonucu maskeli yen
 | Klein 4B | `diffusion_models/flux-2-klein-4b.safetensors`, `text_encoders/qwen_3_4b.safetensors`, `vae/flux2-vae.safetensors` |
 | SDXL | `checkpoints/SDXL/realvisxlV50_v50LightningBakedvae_full_fp16.safetensors` |
 | SDXL · ControlNet | SDXL dosyası ve `controlnet/SDXL/controlnet-union-sdxl-1.0_promax.safetensors`. Ayrıca [comfyui_controlnet_aux](https://github.com/Fannovel16/comfyui_controlnet_aux) düğüm paketi; derinlik ve çizgi modellerini ilk kullanımda kendisi indirir |
-| İyileştir · Netleştir | `diffusion_models/seedvr2_3b_fp8_e4m3fn.safetensors`, `vae/seedvr2_ema_vae_fp16.safetensors` |
-| İyileştir · Detay ekle | Netleştir dosyaları ve `diffusion_models/z_image_turbo_nvfp4.safetensors`, `text_encoders/qwen_3_4b.safetensors`, `vae/ae.safetensors` |
+| SeedVR2 · Sharpen | `diffusion_models/seedvr2_3b_fp8_e4m3fn.safetensors`, `vae/seedvr2_ema_vae_fp16.safetensors` |
+| Z-Image Turbo · Add detail | Sharpen dosyaları ve `diffusion_models/z_image_turbo_nvfp4.safetensors`, `text_encoders/qwen_3_4b.safetensors`, `vae/ae.safetensors` |
 
 ## 1. Paketleri üretmek
 
@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-plugin.ps1
 
 Kaldırmak için sonuna `-Remove` ekleyin.
 
-Photoshop'u açın: **Plugins > MotionSmith PS**. Üstteki nokta yeşilse bağlantı kurulmuştur. ComfyUI başka adresteyse panelin altındaki **Ayarlar** bölümünden değiştirin.
+Photoshop'u açın: **Plugins > MotionSmith PS**. Üstteki nokta yeşilse bağlantı kurulmuştur. ComfyUI başka adresteyse panelin altındaki **Settings** bölümünden değiştirin.
 
 ## Güncellemek
 
@@ -60,16 +60,16 @@ ComfyUI paketi ile eklentinin sürümü aynı olmalı. Farklıysa panel uyarır 
 
 ## İyileştirme ve büyütme
 
-Mod olarak **İyileştir**'i seçin. Seçim varsa yalnızca o alan, yoksa tüm görsel işlenir. Prompt gerekmez.
+**Mode** altında **Enhance**'i seçin. Seçim varsa yalnızca o alan, yoksa tüm görsel işlenir. Prompt gerekmez.
 
-- **Netleştir** (SeedVR2): Bulanık, sıkıştırılmış veya küçük görseli temizler. İçeriğe en sadık seçenektir.
-- **Detay ekle** (Z-Image Turbo): Netleştirdikten sonra deri, saç, kumaş gibi dokular ekler. **Çok** ayarı yüzleri değiştirebilir.
-- **Boyut:** 2x ve 4x tüm görseli büyütür, döküman da büyür ve geri alınca eski boyutuna döner. Sonuç en fazla 100 megapiksel olabilir. Seçim varken boyut değişmez.
+- **Sharpen** (SeedVR2): Bulanık, sıkıştırılmış veya küçük görseli temizler. İçeriğe en sadık seçenektir.
+- **Add detail** (Z-Image Turbo): Netleştirdikten sonra deri, saç, kumaş gibi dokular ekler. **High** ayarı yüzleri değiştirebilir.
+- **Size:** 2x ve 4x tüm görseli büyütür, döküman da büyür ve geri alınca eski boyutuna döner. Sonuç en fazla 100 megapiksel olabilir. Seçim varken boyut değişmez.
 
 ## Genişletme, referans ve ControlNet
 
-- **Genişlet:** Mod olarak seçin ve her kenara kaç piksel ekleneceğini yazın. Tuval, sonuç gelince büyür; geri alınca eski boyuta döner. Prompt'a sahneyi kısaca yazın (örnek: "an old town street at dusk"); boş bırakılırsa karanlık kenarlarda siyah alan kalabilir.
-- **Referans görsel** (Klein): Referans olacak katmanı seçip **Aktif katmandan al**'a basın. Prompt'ta görselden söz edin: txt2img'de "image 1", diğer modlarda "image 2".
+- **Outpaint:** Mod olarak seçin ve her kenara kaç piksel ekleneceğini yazın. Tuval, sonuç gelince büyür; geri alınca eski boyuta döner. Prompt'a sahneyi kısaca yazın (örnek: "an old town street at dusk"); boş bırakılırsa karanlık kenarlarda siyah alan kalabilir.
+- **Reference image** (Klein): Referans olacak katmanı seçip **Use active layer**'a basın. Prompt'ta görselden söz edin: txt2img'de "image 1", diğer modlarda "image 2".
 - **ControlNet** (SDXL): Üretim, dökümanın derinliğini, kenarlarını veya çizgilerini izler. txt2img'de de tuvaldeki görüntü kullanılır.
 
 ## Yeni model eklemek

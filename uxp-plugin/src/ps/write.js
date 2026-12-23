@@ -25,7 +25,7 @@ async function resultGroup(doc) {
 // `grow` enlarges the canvas in the same step, `scale` the whole picture.
 async function writeLayer(executionContext, { documentID, crop, image, components, mask, layerName, historyName, grow, scale }) {
   const doc = app.documents.find((d) => d.id === documentID);
-  if (!doc) throw new Error("Hedef döküman kapatılmış.");
+  if (!doc) throw new Error("The target document was closed.");
 
   const previous = app.activeDocument;
   // The layer DOM calls act on the active document.

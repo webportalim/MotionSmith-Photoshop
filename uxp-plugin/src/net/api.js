@@ -14,7 +14,7 @@ async function request(path, options) {
     // Not JSON: show the text as it is.
   }
   if (response.status === 404 && path === PACKAGE + "/health") {
-    detail = "MotionSmith paketi ComfyUI'da yüklü değil";
+    detail = "The MotionSmith package is not installed in ComfyUI";
   }
   throw new Error(`${detail} (${response.status})`);
 }
@@ -25,8 +25,8 @@ const post = (path, body) =>
 async function health() {
   const value = await (await request(PACKAGE + "/health")).json();
   if (value.protocol !== PROTOCOL_VERSION) {
-    const old = value.protocol < PROTOCOL_VERSION ? "ComfyUI paketi" : "Photoshop eklentisi";
-    throw new Error(`Protokol sürümleri farklı. Güncellenmesi gereken: ${old}`);
+    const old = value.protocol < PROTOCOL_VERSION ? "the ComfyUI package" : "the Photoshop plugin";
+    throw new Error(`Protocol versions differ. Update ${old}.`);
   }
   return value;
 }

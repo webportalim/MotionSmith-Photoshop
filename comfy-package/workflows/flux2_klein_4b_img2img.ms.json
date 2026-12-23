@@ -1,6 +1,6 @@
 {
   "id": "flux2_klein_4b_img2img",
-  "label": "Klein 4B · İyileştir / img2img",
+  "label": "Klein 4B · Replace / img2img",
   "api": "flux2_klein_4b_img2img.api.json",
   "modes": [
     "inpaint_refine",

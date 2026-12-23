@@ -9,7 +9,7 @@ async function runModal(commandName, task, timeOut = config.modalTimeOut) {
     return await core.executeAsModal(task, { commandName, timeOut });
   } catch (error) {
     if (error && error.number === 9) {
-      throw new Busy("Photoshop meşgul: açık bir iletişim kutusunu veya komutu bitirip yeniden deneyin.");
+      throw new Busy("Photoshop is busy: finish the open dialog or command and try again.");
     }
     throw error;
   }

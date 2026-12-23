@@ -6,69 +6,69 @@
   </head>
   <body>
     <div id="content">
-    <div id="connection"><span id="dot"></span><span id="connectionText">Bağlanıyor…</span></div>
+    <div id="connection"><span id="dot"></span><span id="connectionText">Connecting…</span></div>
     <div id="scene"></div>
 
-    <sp-textarea id="prompt" placeholder="Ne üretilsin?"></sp-textarea>
-    <sp-textfield id="negative" size="s" placeholder="Ne olmasın?"></sp-textfield>
+    <sp-textarea id="prompt" placeholder="What should be generated?"></sp-textarea>
+    <sp-textfield id="negative" size="s" placeholder="What should be avoided?"></sp-textfield>
 
     <div id="actions">
       <sp-button id="generate" variant="cta">Generate</sp-button>
-      <sp-button id="cancel" variant="secondary">İptal</sp-button>
+      <sp-button id="cancel" variant="secondary">Cancel</sp-button>
     </div>
     <div id="track"><div id="bar"></div></div>
     <div id="message"></div>
     <img id="preview" />
     <div id="pending"></div>
 
-    <sp-label>Mod</sp-label>
+    <sp-label>Mode</sp-label>
     <div id="mode" class="choices"></div>
     <div id="growField">
-      <sp-label>Tuvale eklenecek (px)</sp-label>
+      <sp-label>Add to canvas (px)</sp-label>
       <div class="columns">
         <div class="field">
-          <sp-label>Sol</sp-label>
+          <sp-label>Left</sp-label>
           <sp-textfield id="growLeft" size="s"></sp-textfield>
         </div>
         <div class="field">
-          <sp-label>Sağ</sp-label>
+          <sp-label>Right</sp-label>
           <sp-textfield id="growRight" size="s"></sp-textfield>
         </div>
         <div class="field">
-          <sp-label>Üst</sp-label>
+          <sp-label>Top</sp-label>
           <sp-textfield id="growTop" size="s"></sp-textfield>
         </div>
         <div class="field">
-          <sp-label>Alt</sp-label>
+          <sp-label>Bottom</sp-label>
           <sp-textfield id="growBottom" size="s"></sp-textfield>
         </div>
       </div>
     </div>
     <div id="scaleField">
-      <sp-label>Boyut</sp-label>
+      <sp-label>Size</sp-label>
       <div id="scale" class="choices"></div>
     </div>
     <sp-label>Workflow</sp-label>
     <div id="workflow" class="choices"></div>
     <div id="detailField">
-      <sp-label>Büyütme</sp-label>
+      <sp-label>Upscaling</sp-label>
       <div id="detail" class="choices"></div>
     </div>
 
-    <sp-label>Kaynak</sp-label>
+    <sp-label>Source</sp-label>
     <div id="source" class="choices"></div>
 
     <div id="referenceField">
-      <sp-label>Referans görsel</sp-label>
+      <sp-label>Reference image</sp-label>
       <div id="referenceName"></div>
       <div class="choices">
-        <div id="takeReference" class="choice">Aktif katmandan al</div>
-        <div id="dropReference" class="choice">Kaldır</div>
+        <div id="takeReference" class="choice">Use active layer</div>
+        <div id="dropReference" class="choice">Remove</div>
       </div>
     </div>
 
     <div id="amountField">
-      <sp-label>Eklenecek detay</sp-label>
+      <sp-label>Added detail</sp-label>
       <div id="amount" class="choices"></div>
     </div>
 
@@ -91,7 +91,7 @@
         <sp-textfield id="cfg" size="s"></sp-textfield>
       </div>
       <div class="field" id="control_strengthField">
-        <sp-label>Control gücü</sp-label>
+        <sp-label>Control strength</sp-label>
         <sp-textfield id="control_strength" size="s"></sp-textfield>
       </div>
       <div class="field">
@@ -99,21 +99,21 @@
         <sp-textfield id="seed" size="s"></sp-textfield>
       </div>
       <div class="field">
-        <sp-label>Varyant (1-8)</sp-label>
+        <sp-label>Variants (1-8)</sp-label>
         <sp-textfield id="variants" size="s"></sp-textfield>
       </div>
     </div>
-    <div><sp-checkbox id="lockSeed" size="s">Seed'i kilitle</sp-checkbox></div>
+    <div><sp-checkbox id="lockSeed" size="s">Lock seed</sp-checkbox></div>
 
     <div id="loraField">
       <sp-label>LoRA</sp-label>
       <div class="columns">
         <div class="field">
-          <sp-label>Ara</sp-label>
+          <sp-label>Search</sp-label>
           <sp-textfield id="loraFilter" size="s"></sp-textfield>
         </div>
         <div class="field" id="lora_strengthField">
-          <sp-label>Güç</sp-label>
+          <sp-label>Strength</sp-label>
           <sp-textfield id="lora_strength" size="s"></sp-textfield>
         </div>
       </div>
@@ -121,15 +121,15 @@
       <div id="lora" class="choices"></div>
     </div>
 
-    <sp-label>Prompt ön ayarları</sp-label>
+    <sp-label>Prompt presets</sp-label>
     <div id="presets" class="choices"></div>
-    <sp-textfield id="presetName" size="s" placeholder="Ön ayar adı"></sp-textfield>
+    <sp-textfield id="presetName" size="s" placeholder="Preset name"></sp-textfield>
     <div class="choices">
-      <div id="savePreset" class="choice">Kaydet</div>
-      <div id="deletePreset" class="choice">Sil</div>
+      <div id="savePreset" class="choice">Save</div>
+      <div id="deletePreset" class="choice">Delete</div>
     </div>
 
-    <sp-label>Ayarlar</sp-label>
+    <sp-label>Settings</sp-label>
     <div class="columns">
       <div class="field">
         <sp-label>Feather (px)</sp-label>
@@ -140,11 +140,11 @@
         <sp-textfield id="context" size="s"></sp-textfield>
       </div>
     </div>
-    <sp-label>ComfyUI adresi</sp-label>
+    <sp-label>ComfyUI address</sp-label>
     <sp-textfield id="serverUrl" size="s"></sp-textfield>
     <div class="choices">
-      <div id="saveSettings" class="choice">Ayarları uygula</div>
-      <div id="freeMemory" class="choice">Belleği boşalt</div>
+      <div id="saveSettings" class="choice">Apply settings</div>
+      <div id="freeMemory" class="choice">Free memory</div>
     </div>
     </div>
 

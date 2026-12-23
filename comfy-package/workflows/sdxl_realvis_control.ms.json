@@ -137,7 +137,7 @@
       "options": [
         {
           "value": "depth",
-          "label": "Derinlik",
+          "label": "Depth",
           "set": {
             "control_image": "DepthAnythingV2Preprocessor",
             "control_type": "depth"
@@ -145,7 +145,7 @@
         },
         {
           "value": "canny",
-          "label": "Kenar (canny)",
+          "label": "Edges (canny)",
           "set": {
             "control_image": "CannyEdgePreprocessor",
             "control_type": "canny/lineart/anime_lineart/mlsd"
@@ -153,7 +153,7 @@
         },
         {
           "value": "lineart",
-          "label": "Çizgi (lineart)",
+          "label": "Lines (lineart)",
           "set": {
             "control_image": "LineArtPreprocessor",
             "control_type": "canny/lineart/anime_lineart/mlsd"
