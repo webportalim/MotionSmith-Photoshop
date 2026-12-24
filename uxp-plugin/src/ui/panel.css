@@ -76,6 +76,11 @@ sp-textarea,
 #actions sp-button {
   margin-right: 8px;
 }
+/* Always two lines high: a field that moves while someone types loses the focus. */
+#blocked {
+  min-height: 32px;
+  opacity: 0.8;
+}
 #track {
   height: 4px;
   background-color: rgba(128, 128, 128, 0.4);

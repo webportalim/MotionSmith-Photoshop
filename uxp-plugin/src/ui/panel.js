@@ -155,6 +155,7 @@ function refresh() {
   $("detailField").style.display = supported && offersDetail(mode, workflow) ? "" : "none";
   const ready = connected && !running && supported && hasArea(mode);
   $("generate").disabled = !ready;
+  $("blocked").textContent = ready || running ? "" : whyBlocked(mode, workflow);
   $("cancel").disabled = !running;
 }
 
@@ -190,6 +191,19 @@ function hasArea(mode) {
   if (scene.error) return false;
   if (mode === "outpaint") return readGrow() !== null;
   return Boolean(scene.selection || !usesSelection(mode));
+}
+
+// Why Generate is off, in the order in which the user can fix it.
+function whyBlocked(mode, workflow) {
+  if (!connected) return "ComfyUI is not connected.";
+  if (scene.error) return scene.error;
+  if (!mode) return "";
+  const label = MODE_LABELS[mode];
+  const fitting = workflows.filter((w) => !w.errors.length && w.modes.includes(mode));
+  if (!fitting.length) return `No workflow for ${label} is ready. A model or node is missing.`;
+  if (!fitting.includes(workflow)) return `For ${label}, choose this workflow: ${fitting.map((w) => w.label).join(" or ")}.`;
+  if (!hasArea(mode)) return mode === "outpaint" ? `Enter 1-${MAX_GROW} px for at least one side.` : "Select an area first.";
+  return "";
 }
 
 const cropOf = (mode) => jobs.cropFor(mode, scene, mode === "outpaint" ? readGrow() : null);
