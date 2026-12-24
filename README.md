@@ -4,7 +4,7 @@
 
 A free, open source Photoshop panel that sends the selection or the canvas to ComfyUI on your own computer and puts the result back as a new layer. Fill, replace, outpaint, sharpen, add detail and enlarge.
 
-**[Download for Windows (.zip)](https://huggingface.co/Serqan/MotionSmith-LensArt-Photoshop-Plugin/resolve/main/MotionSmith-LensArt-Photoshop.zip)** · [Product page](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop.html) · [Documentation](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop-docs.html)
+**[Download for Windows (.zip)](https://huggingface.co/Serqan/MotionSmith-LensArt-Photoshop-Plugin)** · [Product page](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop.html) · [Documentation](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop-docs.html)
 
 ## Requirements
 
@@ -15,7 +15,7 @@ A free, open source Photoshop panel that sends the selection or the canvas to Co
 
 ## Install
 
-1. [Download the .zip](https://huggingface.co/Serqan/MotionSmith-LensArt-Photoshop-Plugin/resolve/main/MotionSmith-LensArt-Photoshop.zip) and extract all of it into the folder where you want ComfyUI. Leave the `motionsmith_ps-<version>.zip` inside it as it is.
+1. [Download the .zip](https://huggingface.co/Serqan/MotionSmith-LensArt-Photoshop-Plugin) and extract all of it into the folder where you want ComfyUI. Leave the `motionsmith_ps-<version>.zip` inside it as it is.
 2. Close ComfyUI if it is running. Double-click `MotionSmith_Photoshop-setup_backend.bat`. If you already have ComfyUI, enter its folder; otherwise press Enter to install a new one.
 3. Read the last lines. If they say `WITH PROBLEMS`, fix what is listed and run the file again.
 4. Double-click `MotionSmith_Photoshop-download_models.bat` and choose the models. Klein 4B (16.1 GB) is enough to start. If a download stops, run the file again and it continues.
