@@ -27,9 +27,9 @@ To update, extract the new download, close ComfyUI and Photoshop, run the setup 
 
 ## Use
 
-| Modes and workflows | Options below them |
-|---|---|
-| ![Prompt, modes and workflows](docs/panel-modes.png) | ![Source, ControlNet, numbers and LoRA](docs/panel-options.png) |
+| Modes and workflows | Options below them | Presets and settings |
+|---|---|---|
+| ![Prompt, modes and workflows](docs/panel-modes.png) | ![Source, ControlNet, numbers and LoRA](docs/panel-options.png) | ![Prompt presets, settings and links](docs/panel-settings.png) |
 
 1. Open an RGB image with 8 or 16 bits and select the area you want to change.
 2. Write what should appear there. Leave **Mode** on **Auto** or choose one below.
