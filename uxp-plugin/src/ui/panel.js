@@ -1,4 +1,4 @@
-const { versions } = require("uxp");
+const { shell, versions } = require("uxp");
 const { action, app } = require("photoshop");
 const config = require("../config.js");
 const api = require("../net/api.js");
@@ -10,6 +10,9 @@ const { MODE_LABELS, startsFromNoise, usesSelection } = require("../ps/mode.js")
 const { readMode, readScene } = require("../ps/scene.js");
 const settings = require("../settings.js");
 const { createChoices } = require("./choices.js");
+
+const HOME_URL = "https://www.motionsmithai.com/p/motionsmith-lensart-photoshop.html";
+const DOCS_URL = "https://www.motionsmithai.com/p/motionsmith-lensart-photoshop-docs.html";
 
 const $ = (id) => document.getElementById(id);
 const clientId = jobs.uuid();
@@ -340,6 +343,16 @@ function dropReference() {
   refresh();
 }
 
+// Photoshop asks the user before it opens the browser.
+async function openPage(url) {
+  try {
+    const problem = await shell.openExternal(url, "Opens the MotionSmith website.");
+    if (problem) showMessage(problem, true);
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
 async function freeMemory() {
   try {
     await api.freeMemory();
@@ -532,6 +545,8 @@ $("savePreset").addEventListener("click", savePreset);
 $("deletePreset").addEventListener("click", deletePreset);
 $("saveSettings").addEventListener("click", saveSettings);
 $("freeMemory").addEventListener("click", freeMemory);
+for (const id of ["banner", "openHome"]) $(id).addEventListener("click", () => openPage(HOME_URL));
+$("openDocs").addEventListener("click", () => openPage(DOCS_URL));
 $("generate").addEventListener("click", generate);
 $("cancel").addEventListener("click", jobs.cancel);
 action.addNotificationListener(SCENE_EVENTS, sceneChanged);

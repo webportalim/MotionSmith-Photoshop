@@ -7,7 +7,8 @@
   "host": { "app": "PS", "minVersion": "25.10.0", "data": { "apiVersion": 2 } },
   "requiredPermissions": {
     "network": { "domains": "all" },
-    "localFileSystem": "plugin"
+    "localFileSystem": "plugin",
+    "launchProcess": { "schemes": ["https"], "extensions": [] }
   },
   "entrypoints": [
     {
