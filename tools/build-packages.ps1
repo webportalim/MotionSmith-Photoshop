@@ -1,4 +1,5 @@
-# Builds the two installable files into dist: the Photoshop plugin (.ccx) and the ComfyUI package (.zip).
+# Builds the Photoshop plugin (.ccx) and the ComfyUI package (.zip) into dist, and the download that
+# holds both and the two setup files.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
@@ -23,3 +24,10 @@ function New-Package($source, $prefix, $target) {
 
 New-Package "$root\uxp-plugin" '' "$dist\MotionSmith-LensArt-Photoshop-$version.ccx"
 New-Package "$root\comfy-package" 'motionsmith_ps/' "$dist\motionsmith_ps-$version.zip"
+
+# No version in the name, so that the links on the website stay valid.
+$download = "$dist\MotionSmith-LensArt-Photoshop.zip"
+if (Test-Path $download) { [IO.File]::Delete($download) }
+$files = @(Get-ChildItem $root -Filter 'MotionSmith_Photoshop-*.bat') + (Get-Item "$root\LICENSE", "$dist\MotionSmith-LensArt-Photoshop-$version.ccx", "$dist\motionsmith_ps-$version.zip")
+$files | Compress-Archive -DestinationPath $download
+$download

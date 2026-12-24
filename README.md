@@ -1,11 +1,71 @@
 # MotionSmith LensArt for Adobe Photoshop
 
-Sends the selection or the canvas in Photoshop to a local ComfyUI and puts the result back as a new masked layer.
+[![MotionSmith LensArt for Adobe Photoshop](uxp-plugin/assets/lensart.jpg)](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop.html)
+
+A free, open source Photoshop panel that sends the selection or the canvas to ComfyUI on your own computer and puts the result back as a new layer. Fill, replace, outpaint, sharpen, add detail and enlarge.
+
+**[Download for Windows (.zip)](https://huggingface.co/Serqan/MotionSmith-LensArt-Photoshop-Plugin/resolve/main/MotionSmith-LensArt-Photoshop.zip)** · [Product page](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop.html) · [Documentation](https://www.motionsmithai.com/p/motionsmith-lensart-photoshop-docs.html)
 
 ## Requirements
 
-- Windows, Photoshop 25.10 or later
-- ComfyUI and at least one group of the models below. If a model is missing, the panel says so next to the workflow.
+- Windows, 64-bit, and Photoshop 25.10 or later with the Creative Cloud app
+- An NVIDIA graphics card with a current driver. Without one it runs on the processor, which is very slow.
+- [Git](https://git-scm.com/download/win) and 64-bit [Python 3.12](https://www.python.org/downloads/windows/). Python is not needed if you already have the portable build of ComfyUI.
+- About 10 GB of free disk space for ComfyUI, plus 9.5 to 34.3 GB for the models you choose
+
+## Install
+
+1. [Download the .zip](https://huggingface.co/Serqan/MotionSmith-LensArt-Photoshop-Plugin/resolve/main/MotionSmith-LensArt-Photoshop.zip) and extract all of it into the folder where you want ComfyUI. Leave the `motionsmith_ps-<version>.zip` inside it as it is.
+2. Close ComfyUI if it is running. Double-click `MotionSmith_Photoshop-setup_backend.bat`. If you already have ComfyUI, enter its folder; otherwise press Enter to install a new one.
+3. Read the last lines. If they say `WITH PROBLEMS`, fix what is listed and run the file again.
+4. Double-click `MotionSmith_Photoshop-download_models.bat` and choose the models. Klein 4B (16.1 GB) is enough to start. If a download stops, run the file again and it continues.
+5. Start ComfyUI with `run_comfyui_lensart.bat` in the ComfyUI folder and leave its window open.
+6. Double-click `MotionSmith-LensArt-Photoshop-<version>.ccx`. Creative Cloud installs the panel.
+7. In Photoshop, open **Plugins > MotionSmith LensArt**. A green dot at the top means the panel is connected. If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel.
+
+To update, extract the new download, close ComfyUI and Photoshop, run the setup file again with your ComfyUI folder and double-click the new `.ccx` file. The panel shows a warning if the two versions differ.
+
+## Use
+
+| Modes and workflows | Options below them |
+|---|---|
+| ![Prompt, modes and workflows](docs/panel-modes.png) | ![Source, ControlNet, numbers and LoRA](docs/panel-options.png) |
+
+1. Open an RGB image with 8 or 16 bits and select the area you want to change.
+2. Write what should appear there. Leave **Mode** on **Auto** or choose one below.
+3. Press **Generate**. The result arrives as a new layer, masked to your selection. One undo removes it. If **Generate** is off, the line below it says why.
+
+| Mode | What it does |
+|---|---|
+| Auto | txt2img on an empty canvas, Fill with a selection, img2img otherwise |
+| Fill | Paints new content into the selection |
+| Replace | Changes the selected content but keeps part of it. A higher **Denoise** changes more |
+| img2img | Reworks the whole image |
+| txt2img | Creates a new image from the prompt |
+| Outpaint | Adds the pixels you enter on each side |
+| Enhance | Sharpens, adds detail and enlarges |
+
+- **Source** is what the model sees: everything visible, the picture without earlier results, or only the active layer.
+- **Variants** makes up to 8 results, each on its own layer. **Lock seed** keeps the seed, so that you can compare other settings.
+- **LoRA** lists the files in ComfyUI's `loras` folder. Use one that is made for the chosen model.
+
+### Enhancing and enlarging
+
+Choose **Enhance** under **Mode**. With a selection only that area is processed, otherwise the whole image. No prompt is needed.
+
+- **Sharpen** (SeedVR2): Cleans up blurry, compressed or small images. This option stays closest to the original.
+- **Add detail** (Z-Image Turbo): Sharpens, then adds texture such as skin, hair and fabric. The **High** setting can change faces.
+- **Size:** 2x and 4x enlarge the whole image. The document grows too, and undo brings back its old size. The result can have at most 100 megapixels. With a selection the size does not change.
+
+### Outpaint, reference and ControlNet
+
+- **Outpaint:** Choose it as the mode and enter how many pixels to add on each side. The canvas grows when the result arrives; undo brings back its old size. Describe the scene briefly in the prompt (example: "an old town street at dusk"); without a prompt, dark edges may stay black.
+- **Reference image** (Klein): Select the layer to use as the reference and press **Use active layer**. Mention the image in the prompt: "image 1" in txt2img, "image 2" in the other modes.
+- **ControlNet** (SDXL): The result follows the depth, edges or lines of the document. txt2img also uses the picture on the canvas.
+
+## Models
+
+The download file saves the models under these names. If you add them by hand, use the same ones. If a model is missing, the panel says so next to the workflow.
 
 | Workflow | Files under `models` |
 |---|---|
@@ -15,63 +75,31 @@ Sends the selection or the canvas in Photoshop to a local ComfyUI and puts the r
 | SeedVR2 · Sharpen | `diffusion_models/seedvr2_3b_fp8_e4m3fn.safetensors`, `vae/seedvr2_ema_vae_fp16.safetensors` |
 | Z-Image Turbo · Add detail | The Sharpen files and `diffusion_models/z_image_turbo_nvfp4.safetensors`, `text_encoders/qwen_3_4b.safetensors`, `vae/ae.safetensors` |
 
-## 1. Building the packages
+### Adding a model
 
-Skip this step if you already have the `.ccx` and `.zip` files. In the project folder:
+Put two files into `motionsmith_ps\workflows`: the API JSON exported from ComfyUI (`name.api.json`) and `name.ms.json`, which connects it to the panel. Example: `sdxl_realvis_lightning`. No code change or ComfyUI restart is needed, just reopen Photoshop.
+
+## Develop
+
+`uxp-plugin` is the Photoshop panel, `comfy-package` the ComfyUI nodes. The panel needs no build step.
+
+1. Link or copy `comfy-package` to `ComfyUI\custom_nodes\motionsmith_ps` and install its `requirements.txt` with ComfyUI's Python.
+2. Close Photoshop and register the panel from this folder. Add `-Remove` to undo it.
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\install-plugin.ps1
+   ```
+
+3. Restart Photoshop after a change in the panel, and ComfyUI after a change in Python.
+
+Run the tests with `node --test tests/js/*.js` and, with ComfyUI's Python, `python -m unittest discover -s tests/python`. This builds the download into `dist`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build-packages.ps1
 ```
 
-The files are written to the `dist` folder.
+## License
 
-## 2. ComfyUI package
+[GPL-3.0](LICENSE). You may use, change and share it, also commercially. If you share a changed version, share its source under the same license. ComfyUI, the other nodes and the models have their own licenses.
 
-1. Extract `motionsmith_ps-<version>.zip` into `ComfyUI\custom_nodes`. The result must be `custom_nodes\motionsmith_ps\__init__.py`.
-2. Install the required Python package. For portable ComfyUI, in the folder that contains `python_embeded`:
-
-   ```powershell
-   .\python_embeded\python.exe -m pip install -r ComfyUI\custom_nodes\motionsmith_ps\requirements.txt
-   ```
-
-3. Restart ComfyUI. `http://127.0.0.1:8188/motionsmith/ps/health` should show the version.
-
-## 3. Photoshop plugin
-
-**With Creative Cloud:** Double-click `MotionSmith-LensArt-Photoshop-<version>.ccx`.
-
-**Without Creative Cloud:** Close Photoshop and run this in the project folder. Keep the folder where it is, because the plugin is loaded from there.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\install-plugin.ps1
-```
-
-To uninstall, add `-Remove` at the end.
-
-Open Photoshop: **Plugins > MotionSmith LensArt**. A green dot at the top means the panel is connected. If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel.
-
-## Updating
-
-The ComfyUI package and the plugin must have the same version. If they differ, the panel shows a warning with both versions.
-
-1. Close ComfyUI, delete the `custom_nodes\motionsmith_ps` folder and extract the new `.zip` in the same place. If you added your own workflow files to this folder, back them up first.
-2. Double-click the new `.ccx` file. Without Creative Cloud, close Photoshop and run `tools\install-plugin.ps1` again.
-3. Reopen ComfyUI and Photoshop.
-
-## Enhancing and enlarging
-
-Choose **Enhance** under **Mode**. With a selection only that area is processed, otherwise the whole image. No prompt is needed.
-
-- **Sharpen** (SeedVR2): Cleans up blurry, compressed or small images. This option stays closest to the original.
-- **Add detail** (Z-Image Turbo): Sharpens, then adds texture such as skin, hair and fabric. The **High** setting can change faces.
-- **Size:** 2x and 4x enlarge the whole image. The document grows too, and undo brings back its old size. The result can have at most 100 megapixels. With a selection the size does not change.
-
-## Outpaint, reference and ControlNet
-
-- **Outpaint:** Choose it as the mode and enter how many pixels to add on each side. The canvas grows when the result arrives; undo brings back its old size. Describe the scene briefly in the prompt (example: "an old town street at dusk"); without a prompt, dark edges may stay black.
-- **Reference image** (Klein): Select the layer to use as the reference and press **Use active layer**. Mention the image in the prompt: "image 1" in txt2img, "image 2" in the other modes.
-- **ControlNet** (SDXL): The result follows the depth, edges or lines of the document. txt2img also uses the picture on the canvas.
-
-## Adding a model
-
-Put two files into `motionsmith_ps\workflows`: the API JSON exported from ComfyUI (`name.api.json`) and `name.ms.json`, which connects it to the panel. Example: `sdxl_realvis_lightning`. No code change or ComfyUI restart is needed, just reopen Photoshop.
+Adobe and Photoshop are trademarks of Adobe Inc. This plugin is not made or endorsed by Adobe.

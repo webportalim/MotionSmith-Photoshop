@@ -123,6 +123,13 @@ echo         Enter the folder that contains main.py, or an empty folder.
 exit /b 1
 :target_ok
 
+call :find_package
+if not defined PACKAGE if not exist "%TARGET_DIR%\custom_nodes\motionsmith_ps\__init__.py" (
+    echo [ERROR] motionsmith_ps-^<version^>.zip is not next to this file.
+    echo         Extract the whole downloaded .zip first, then run this file from that folder.
+    exit /b 1
+)
+
 if /I "%CUDA_TAG%"=="auto" call :detect_cuda
 echo  ComfyUI folder  : "%TARGET_DIR%"
 if exist "%TARGET_DIR%\main.py" (echo  Mode            : use the existing ComfyUI) else echo  Mode            : new installation, several GB
@@ -314,17 +321,17 @@ if errorlevel 1 call :problem "comfyui_controlnet_aux requirements failed"
 goto :eof
 
 :: ----------------------------------------------------------------------------
-:install_package
+:find_package
 set "PACKAGE="
 for /f "delims=" %%F in ('dir /B /A-D /O:D "%SCRIPT_DIR%motionsmith_ps-*.zip" 2^>nul') do set "PACKAGE=%SCRIPT_DIR%%%F"
-if defined PACKAGE goto :package_found
-if exist "%NODES%\motionsmith_ps\__init__.py" (
+goto :eof
+
+:: ----------------------------------------------------------------------------
+:install_package
+if not defined PACKAGE (
     echo       motionsmith_ps found, no new .zip next to this file.
     goto :eof
 )
-call :problem "motionsmith_ps-(version).zip from your purchase is not next to this file"
-goto :eof
-:package_found
 rem A linked folder belongs to a development copy and is left alone.
 dir /AL /B "%NODES%" 2>nul | findstr /I /X "motionsmith_ps" >nul
 if not errorlevel 1 (
