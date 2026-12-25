@@ -257,7 +257,7 @@ echo ===========================================================================
 echo  Next steps:
 echo    1. Run MotionSmith_Photoshop-download_models.bat to get the models.
 echo    2. Start ComfyUI: "%LAUNCHER%"
-echo    3. Double-click MotionSmith-LensArt-Photoshop-^<version^>.ccx to install the panel.
+echo    3. Close Photoshop and run MotionSmith_Photoshop-install_plugin.bat to install the panel.
 echo    4. In Photoshop, open Plugins ^> MotionSmith LensArt.
 echo ============================================================================
 if defined PROBLEMS exit /b 2

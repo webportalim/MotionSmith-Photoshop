@@ -8,7 +8,7 @@ A free, open source Photoshop panel that sends the selection or the canvas to Co
 
 ## Requirements
 
-- Windows, 64-bit, and Photoshop 25.10 or later with the Creative Cloud app
+- Windows, 64-bit, and Photoshop 25.10 or later
 - An NVIDIA graphics card with a current driver. Without one it runs on the processor, which is very slow.
 - [Git](https://git-scm.com/download/win) and 64-bit [Python 3.12](https://www.python.org/downloads/windows/). Python is not needed if you already have the portable build of ComfyUI.
 - About 10 GB of free disk space for ComfyUI, plus 9.5 to 34.3 GB for the models you choose
@@ -20,10 +20,10 @@ A free, open source Photoshop panel that sends the selection or the canvas to Co
 3. Read the last lines. If they say `WITH PROBLEMS`, fix what is listed and run the file again.
 4. Double-click `MotionSmith_Photoshop-download_models.bat` and choose the models. Klein 4B (16.1 GB) is enough to start. If a download stops, run the file again and it continues.
 5. Start ComfyUI with `run_comfyui_lensart.bat` in the ComfyUI folder and leave its window open.
-6. Double-click `MotionSmith-LensArt-Photoshop-<version>.ccx`. Creative Cloud installs the panel.
+6. Close Photoshop and double-click `MotionSmith_Photoshop-install_plugin.bat`. It installs the panel from the `.ccx` file next to it, and Creative Cloud is not needed.
 7. In Photoshop, open **Plugins > MotionSmith LensArt**. A green dot at the top means the panel is connected. If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel.
 
-To update, extract the new download, close ComfyUI and Photoshop, run the setup file again with your ComfyUI folder and double-click the new `.ccx` file. The panel shows a warning if the two versions differ.
+To update, extract the new download, close ComfyUI and Photoshop, run the setup file again with your ComfyUI folder and then `MotionSmith_Photoshop-install_plugin.bat`. The panel shows a warning if the two versions differ.
 
 ## Use
 
