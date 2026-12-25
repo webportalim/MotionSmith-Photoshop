@@ -14,7 +14,7 @@ async function request(path, options) {
     // Not JSON: show the text as it is.
   }
   if (response.status === 404 && path === PACKAGE + "/health") {
-    detail = "The MotionSmith package is not installed in ComfyUI";
+    detail = "This ComfyUI runs without the MotionSmith package. Close it and start run_comfyui_lensart.bat";
   }
   throw new Error(`${detail} (${response.status})`);
 }

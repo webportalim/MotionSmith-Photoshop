@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.motionsmith.ps",
   "name": "MotionSmith LensArt",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "main": "index.html",
   "host": { "app": "PS", "minVersion": "25.10.0", "data": { "apiVersion": 2 } },
   "requiredPermissions": {

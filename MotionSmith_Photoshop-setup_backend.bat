@@ -222,6 +222,15 @@ set "LAUNCHER=%TARGET_DIR%\run_comfyui_lensart.bat"
 (
     echo @echo off
     echo cd /d "%%~dp0"
+    echo rem With another ComfyUI on this port the panel would connect to that one.
+    echo if not "%%~1"=="" goto start
+    echo netstat -an -p TCP ^| findstr /R /C:":8188  *0\.0\.0\.0:0 " ^>nul
+    echo if errorlevel 1 goto start
+    echo echo Port 8188 is in use, probably by a ComfyUI that is already open.
+    echo echo Close its window and run this file again.
+    echo pause
+    echo exit /b 1
+    echo :start
     echo "%PY_EXE%" -s main.py --listen 127.0.0.1 --port 8188 %%*
     echo pause
 ) > "%LAUNCHER%"
@@ -253,6 +262,8 @@ if defined PROBLEMS (
 ) else (
     echo  Setup finished.
 )
+netstat -an -p TCP | findstr /R /C:":8188  *0\.0\.0\.0:0 " >nul
+if not errorlevel 1 echo  ComfyUI is still open. Close its window, the panel works only after a restart.
 echo ============================================================================
 echo  Next steps:
 echo    1. Run MotionSmith_Photoshop-download_models.bat to get the models.
@@ -334,10 +345,15 @@ if not defined PACKAGE (
 )
 rem A linked folder belongs to a development copy and is left alone.
 dir /AL /B "%NODES%" 2>nul | findstr /I /X "motionsmith_ps" >nul
-if not errorlevel 1 (
+if errorlevel 1 goto :extract_package
+if exist "%NODES%\motionsmith_ps\__init__.py" (
     echo       motionsmith_ps is a link, nothing changed.
     goto :eof
 )
+rem The linked folder is gone. rmdir without /S removes only the link.
+echo       motionsmith_ps is a broken link, replacing it.
+rmdir "%NODES%\motionsmith_ps"
+:extract_package
 echo       Installing "%PACKAGE%"
 "%SystemRoot%\System32\tar.exe" -xf "%PACKAGE%" -C "%NODES%"
 if errorlevel 1 call :problem "motionsmith_ps could not be extracted"
