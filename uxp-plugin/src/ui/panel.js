@@ -14,6 +14,12 @@ const { createChoices } = require("./choices.js");
 const HOME_URL = "https://www.motionsmithai.com/p/motionsmith-lensart-photoshop.html";
 const DOCS_URL = "https://www.motionsmithai.com/p/motionsmith-lensart-photoshop-docs.html";
 
+// The setup file registers this address for the current user. It opens run_comfyui_lensart.bat.
+const START_URL = "motionsmithcomfyui://start";
+// That file always starts ComfyUI here, so the button is of no use with another address.
+const START_ADDRESS = /^http:\/\/(127\.0\.0\.1|localhost):8188$/;
+const START_MS = 90000; // no second start while the first one loads
+
 const $ = (id) => document.getElementById(id);
 const clientId = jobs.uuid();
 const SCENE_EVENTS = ["set", "select", "make", "open", "close", "delete", "inverse", "historyStateChanged"];
@@ -90,6 +96,7 @@ let loras = [];
 let reference = null; // from jobs.readReference
 
 let connected = false;
+let startedAt = 0; // when Start ComfyUI was pressed, 0 if it was not
 let running = false;
 let workflows = [];
 let modeShown = null; // the mode the workflow and denoise fields were set for
@@ -367,6 +374,32 @@ async function openPage(url) {
   }
 }
 
+// Photoshop asks the user before it opens the file.
+async function startComfy() {
+  startedAt = Date.now();
+  showOffline();
+  let problem;
+  try {
+    problem = await shell.openExternal(START_URL, "Starts ComfyUI on this computer.");
+  } catch (error) {
+    problem = error.message || String(error);
+  }
+  if (problem) {
+    startedAt = 0;
+    if (!connected) showOffline();
+    showMessage(`ComfyUI was not started: ${problem}`, true);
+  } else {
+    showMessage("ComfyUI can take a minute to start. If no window opens, run the setup file again or start run_comfyui_lensart.bat.");
+  }
+}
+
+// The socket tries again every few seconds and calls this each time, so the button comes back by itself.
+function showOffline() {
+  const starting = Date.now() - startedAt < START_MS;
+  setConnection(false, starting ? "Starting ComfyUI…" : "Cannot connect to ComfyUI");
+  if (!starting && START_ADDRESS.test(config.serverUrl)) $("startComfy").style.display = "block";
+}
+
 async function freeMemory() {
   try {
     await api.freeMemory();
@@ -380,6 +413,7 @@ function setConnection(value, text) {
   connected = value;
   $("dot").className = value ? "on" : "";
   $("connectionText").textContent = text;
+  $("startComfy").style.display = "none";
   refresh();
 }
 
@@ -558,6 +592,7 @@ $("loraFilter").addEventListener("input", showLoras);
 $("savePreset").addEventListener("click", savePreset);
 $("deletePreset").addEventListener("click", deletePreset);
 $("saveSettings").addEventListener("click", saveSettings);
+$("startComfy").addEventListener("click", startComfy);
 $("freeMemory").addEventListener("click", freeMemory);
 for (const id of ["banner", "openHome"]) $(id).addEventListener("click", () => openPage(HOME_URL));
 $("openDocs").addEventListener("click", () => openPage(DOCS_URL));
@@ -573,6 +608,8 @@ const reconnect = connect(clientId, {
       await loadWorkflows();
       await loadLoras();
       setConnection(true, "ComfyUI connected");
+      if (startedAt) showMessage("");
+      startedAt = 0;
       if (installed !== versions.plugin) {
         showMessage(`Versions differ: ComfyUI package ${installed}, Photoshop plugin ${versions.plugin}. Update the older one.`, true);
       }
@@ -582,7 +619,7 @@ const reconnect = connect(clientId, {
       setConnection(false, error.message);
     }
   },
-  onClose: () => setConnection(false, "Cannot connect to ComfyUI"),
+  onClose: showOffline,
   onMessage(message) {
     jobs.handleMessage(message);
     // The queue changed: a job of an earlier panel session may be ready.

@@ -10,9 +10,18 @@
   font-size: 12px;
   overflow-y: auto;
 }
+/* As high as its button, so that the fields below stay in place when it comes and goes. */
 #connection {
   display: flex;
   align-items: center;
+  min-height: 28px;
+}
+#connectionText {
+  flex: 1;
+}
+#startComfy {
+  display: none;
+  margin-right: 0;
 }
 #dot {
   width: 8px;

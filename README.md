@@ -19,9 +19,10 @@ A free, open source Photoshop panel that sends the selection or the canvas to Co
 2. Close ComfyUI if it is running. Double-click `MotionSmith_Photoshop-setup_backend.bat`. If you already have ComfyUI, enter its folder; otherwise press Enter to install a new one.
 3. Read the last lines. If they say `WITH PROBLEMS`, fix what is listed and run the file again.
 4. Double-click `MotionSmith_Photoshop-download_models.bat` and choose the models. Klein 4B (16.1 GB) is enough to start. If a download stops, run the file again and it continues.
-5. Start ComfyUI with `run_comfyui_lensart.bat` in the ComfyUI folder and leave its window open.
-6. Close Photoshop and double-click `MotionSmith_Photoshop-install_plugin.bat`. It installs the panel from the `.ccx` file next to it, and Creative Cloud is not needed.
-7. In Photoshop, open **Plugins > MotionSmith LensArt**. A green dot at the top means the panel is connected. If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel.
+5. Close Photoshop and double-click `MotionSmith_Photoshop-install_plugin.bat`. It installs the panel from the `.ccx` file next to it, and Creative Cloud is not needed.
+6. In Photoshop, open **Plugins > MotionSmith LensArt** and press **Start ComfyUI** at the top. Photoshop asks for permission, then the ComfyUI window opens. Leave it open. A green dot means the panel is connected. You can also start ComfyUI yourself with `run_comfyui_lensart.bat` in its folder.
+
+If ComfyUI runs at another address, change it under **Settings** at the bottom of the panel. The button is only there for the standard address.
 
 To update, extract the new download, close ComfyUI and Photoshop, run the setup file again with your ComfyUI folder and then `MotionSmith_Photoshop-install_plugin.bat`. The panel shows a warning if the two versions differ.
 

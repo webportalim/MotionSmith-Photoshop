@@ -235,6 +235,11 @@ set "LAUNCHER=%TARGET_DIR%\run_comfyui_lensart.bat"
     echo pause
 ) > "%LAUNCHER%"
 echo       "%LAUNCHER%"
+rem The panel's Start ComfyUI button opens motionsmithcomfyui://start. Web pages can open it too, so
+rem the address itself (%%1) is never passed on.
+set "URL_KEY=HKCU\Software\Classes\motionsmithcomfyui"
+reg add "%URL_KEY%" /ve /d "URL:MotionSmith ComfyUI" /f >nul && reg add "%URL_KEY%" /v "URL Protocol" /d "" /f >nul && reg add "%URL_KEY%\shell\open\command" /ve /d "\"%SystemRoot%\System32\cmd.exe\" /c \"\"%LAUNCHER%\"\"" /f >nul
+if errorlevel 1 call :problem "The Start ComfyUI button of the panel could not be registered"
 
 :: 5. Start ComfyUI once without the server
 echo.
@@ -267,9 +272,9 @@ if not errorlevel 1 echo  ComfyUI is still open. Close its window, the panel wor
 echo ============================================================================
 echo  Next steps:
 echo    1. Run MotionSmith_Photoshop-download_models.bat to get the models.
-echo    2. Start ComfyUI: "%LAUNCHER%"
-echo    3. Close Photoshop and run MotionSmith_Photoshop-install_plugin.bat to install the panel.
-echo    4. In Photoshop, open Plugins ^> MotionSmith LensArt.
+echo    2. Close Photoshop and run MotionSmith_Photoshop-install_plugin.bat to install the panel.
+echo    3. In Photoshop, open Plugins ^> MotionSmith LensArt and press Start ComfyUI.
+echo       Or start it yourself: "%LAUNCHER%"
 echo ============================================================================
 if defined PROBLEMS exit /b 2
 exit /b 0
